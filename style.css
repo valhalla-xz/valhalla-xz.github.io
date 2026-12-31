@@ -282,3 +282,35 @@ dialog::backdrop {
     padding-top: 2px;
   }
 }
+
+.identifier-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin: 20px 0 12px;
+}
+
+#identifier-pages, #identifier-jump {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#identifier-pages[hidden] {
+  display: none;
+}
+
+#identifier-jump {
+  display: flex;
+}
+
+#identifier-page {
+  width: 6rem;
+}
+
+@media (max-width: 720px) {
+  .identifier-filters {
+    grid-template-columns: 1fr;
+  }
+}

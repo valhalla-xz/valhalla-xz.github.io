@@ -16,7 +16,8 @@
       <p class="subtitle">Universal Nexus of Knowledge &amp; Objects</p>
     </div>
     <nav>
-      <a href="#database">データベース</a>
+      <a href="#database">仕様・認証データ</a>
+      <a href="identifiers.html">製品識別カタログ</a>
       <a href="#about">概要</a>
       <a href="#sources">情報について</a>
     </nav>
@@ -26,10 +27,11 @@
     <section class="intro">
       <h1>ハードウェア仕様・互換性データベース</h1>
       <p>PCパーツ、PC本体、周辺機器、ネットワーク機器の仕様と登録情報を検索できるデータベース。</p>
+      <p id="site-catalog-count" hidden></p>
     </section>
 
     <section id="database" class="section">
-      <h2>データベース</h2>
+      <h2>仕様・認証データ</h2>
 
       <div class="filters">
         <label>
@@ -113,6 +115,7 @@
 
       <div class="results-toolbar">
         <p id="count" aria-live="polite">読み込み中…</p>
+        <a id="identifier-search-link" href="identifiers.html">型番・GTINの参考情報を探す</a>
         <nav id="pagination" aria-label="検索結果のページ" hidden>
           <button id="previous-page" type="button">前へ</button>
           <span id="page-number" aria-live="polite"></span>
