@@ -1,0 +1,38 @@
+[
+  {
+    "file": "energy-star.json",
+    "name": "ENERGY STAR",
+    "kind": "official",
+    "count": 1988
+  },
+  {
+    "file": "ubuntu.json",
+    "name": "Canonical",
+    "kind": "official",
+    "count": 3148
+  },
+  {
+    "file": "wifi.json",
+    "name": "Wi-Fi Alliance",
+    "kind": "official",
+    "count": 21199
+  },
+  {
+    "file": "usb.json",
+    "name": "USB-IF",
+    "kind": "official",
+    "count": 10480
+  },
+  {
+    "file": "pc-parts.json",
+    "name": "PC Part Dataset",
+    "kind": "reference",
+    "count": 15779
+  },
+  {
+    "file": "best-buy.json",
+    "name": "Best Buy Open Data",
+    "kind": "reference",
+    "count": 7406
+  }
+]

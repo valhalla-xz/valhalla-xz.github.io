@@ -33,7 +33,33 @@ const categoryNames = {
   CaseFan: "ケースファン",
   Keyboard: "キーボード",
   Mouse: "マウス",
-  Headphones: "ヘッドホン・ヘッドセット"
+  Headphones: "ヘッドホン・ヘッドセット",
+  Computer: "PC本体",
+  Server: "サーバー",
+  Mobile: "スマートフォン・携帯端末",
+  Networking: "ルーター・ネットワーク機器",
+  WiFiDevice: "Wi-Fi認証機器",
+  USBDevice: "USB機器",
+  Cable: "ケーブル・コネクター",
+  Hub: "ハブ・ドック",
+  Printer: "プリンター",
+  Scanner: "スキャナー",
+  Camera: "カメラ",
+  AV: "テレビ・映像機器",
+  AudioDevice: "オーディオ機器",
+  SmartHome: "スマートホーム機器",
+  Wearable: "ウェアラブル機器",
+  Accessory: "PC・モバイルアクセサリー",
+  ExternalStorage: "外付けストレージ",
+  HardDrive: "HDD",
+  FanController: "ファンコントローラー",
+  OpticalDrive: "光学ドライブ",
+  SoundCard: "サウンドカード",
+  Speakers: "スピーカー",
+  ThermalPaste: "熱伝導グリス",
+  UPS: "UPS",
+  Webcam: "ウェブカメラ",
+  NetworkCard: "ネットワークカード"
 };
 
 async function fetchData(path) {
@@ -74,11 +100,29 @@ async function loadReferenceData() {
   });
 }
 
-async function loadDatabase() {
-  const sources = ["公式資料", "参考データ"];
-  const loaded = await Promise.allSettled([loadOfficialData(), loadReferenceData()]);
-  const failed = [];
+async function loadExtensionData() {
+  const sources = await fetchData("./catalog/index.json");
+  if (!Array.isArray(sources)) {
+    throw new Error("追加カタログの目録が無効です");
+  }
+  const loaded = await Promise.allSettled(sources.map(async (source) => {
+    if (!/^[a-z-]+\.json$/.test(source.file) || !["official", "reference"].includes(source.kind)) {
+      throw new Error("追加カタログの出典が無効です");
+    }
+    const entries = await fetchData(`./catalog/${source.file}`);
+    if (!Array.isArray(entries) || entries.length !== source.count) {
+      throw new Error(`${source.file}: 目録の件数と一致しません`);
+    }
+    for (const part of entries) {
+      part.source_kind = source.kind;
+      part.source_name = source.name;
+    }
+    return entries;
+  }));
+  return { sources: sources.map((source) => source.name), loaded };
+}
 
+function addLoadedSources(sources, loaded, failed) {
   for (const [index, result] of loaded.entries()) {
     if (result.status === "rejected") {
       console.error(result.reason);
@@ -88,17 +132,33 @@ async function loadDatabase() {
     for (const part of result.value) {
       database.push({
         part,
-        searchText: JSON.stringify(part).toLocaleLowerCase("ja")
+        searchText: JSON.stringify(part).normalize("NFKC").toLocaleLowerCase("ja")
       });
     }
   }
 
   database.sort((a, b) => collator.compare(a.part.model, b.part.model));
-  if (failed.length) {
-    loadStatus.textContent = `${failed.join("・")}を読み込めませんでした。`;
-    loadStatus.hidden = false;
+  updateResults(false);
+}
+
+async function loadDatabase() {
+  const extension = Promise.allSettled([loadExtensionData()]);
+  const baseline = await Promise.allSettled([loadOfficialData(), loadReferenceData()]);
+  const failed = [];
+  addLoadedSources(["公式資料", "参考データ"], baseline, failed);
+  loadStatus.textContent = "追加カタログを読み込み中…";
+  loadStatus.hidden = false;
+
+  const [result] = await extension;
+  if (result.status === "fulfilled") {
+    addLoadedSources(result.value.sources, result.value.loaded, failed);
+  } else {
+    console.error(result.reason);
+    failed.push("追加カタログ");
   }
-  updateResults();
+
+  loadStatus.textContent = failed.length ? `${failed.join("・")}を読み込めませんでした。` : "";
+  loadStatus.hidden = !failed.length;
 }
 
 function comparePower(a, b, direction) {
@@ -113,8 +173,8 @@ function comparePower(a, b, direction) {
 }
 
 function getSpecs(part) {
-  if (part.source_kind === "reference") {
-    return referenceSpecs[part.type]?.(part).filter(Boolean).join(" / ") || "仕様未登録";
+  if (referenceSpecs[part.type]) {
+    return referenceSpecs[part.type](part).filter(Boolean).join(" / ") || "仕様未登録";
   }
   if (part.type === "CPU") {
     return [
@@ -143,9 +203,29 @@ function getSpecs(part) {
       part.screen_size_in && `${part.screen_size_in}型`,
       part.resolution,
       part.panel_type,
-      part.certified_refresh_hz && `${part.certified_refresh_hz} Hz`,
+      (part.certified_refresh_hz || part.refresh_rate_hz) &&
+        `${part.certified_refresh_hz || part.refresh_rate_hz} Hz`,
+      part.device_type,
       Number.isFinite(part.power_w) && `${part.power_w} W`
     ].filter(Boolean).join(" / ");
+  }
+
+  if (part.type !== "Motherboard") {
+    return [
+      part.device_type,
+      part.processor,
+      part.system_memory_gb && `${part.system_memory_gb} GB RAM`,
+      part.capacity_gb && `${part.capacity_gb} GB`,
+      part.wifi_standards?.filter(Boolean).map((standard) => `Wi-Fi ${standard}`).join("、"),
+      part.frequency_bands,
+      part.usb_speed,
+      part.rated_output_va && `${part.rated_output_va} VA`,
+      part.weight_g && `${part.weight_g} g`,
+      part.video_modes?.join(" / "),
+      part.channels && `${part.channels} ch`,
+      part.os,
+      part.certification_id
+    ].filter(Boolean).join(" / ") || "仕様未登録";
   }
 
   const slots = Array.isArray(part.pcie_slots)
@@ -183,8 +263,8 @@ const referenceSpecs = {
     part.wireless ? "無線" : part.wireless === false && "有線"]
 };
 
-function updateResults() {
-  const keyword = search.value.trim().toLocaleLowerCase("ja");
+function updateResults(resetPage = true) {
+  const keyword = search.value.trim().normalize("NFKC").toLocaleLowerCase("ja");
   const selectedCategory = category.value;
   const selectedSource = sourceFilter.value;
 
@@ -203,7 +283,7 @@ function updateResults() {
   }
 
   count.textContent = `${filtered.length} 件 / 全 ${database.length} 件`;
-  page = 1;
+  page = resetPage ? 1 : Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   renderPage();
 }
 
@@ -281,7 +361,8 @@ function showDetails(part) {
     "manufacturer",
     "source_url",
     "source_kind",
-    "source_line"
+    "source_line",
+    "source_name"
   ]);
 
   const labels = {
@@ -337,6 +418,32 @@ function showDetails(part) {
     enclosure_type: "ハウジング方式",
     microphone: "マイク",
     wireless: "無線接続",
+    device_type: "製品区分",
+    product_name: "製品名",
+    certification_id: "登録・認証番号",
+    certificate_date: "認証日",
+    wifi_standards: "Wi-Fi認証規格",
+    frequency_bands: "対応周波数帯",
+    usb_speed: "USB速度区分",
+    processor: "プロセッサ",
+    system_memory_gb: "搭載メモリ (GB)",
+    os: "認証資料のOS",
+    retailer_sku: "販売店のSKU",
+    refresh_rate_hz: "リフレッシュレート (Hz)",
+    length_mm: "長さ (mm)",
+    drive_rpm: "ドライブ回転数 (RPM)",
+    channels: "チャンネル数",
+    channel_output_w: "チャンネルあたりの出力 (W)",
+    bd_read_speed: "BD読み取り (倍速)",
+    dvd_read_speed: "DVD読み取り (倍速)",
+    cd_read_speed: "CD読み取り (倍速)",
+    audio_bits: "音声ビット深度",
+    speaker_configuration: "スピーカー構成",
+    weight_g: "重量 (g)",
+    rated_output_va: "定格容量 (VA)",
+    video_modes: "対応映像モード",
+    focus_type: "フォーカス方式",
+    view_angle_deg: "画角 (度)",
     chipset: "チップセット",
     socket: "ソケット",
     form_factor: "フォームファクタ",
@@ -414,7 +521,9 @@ function showDetails(part) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.className = "source-link";
-    link.textContent = part.source_kind === "reference"
+    link.textContent = part.source_name
+      ? `${part.source_name}（${part.source_kind === "reference" ? "参考データ" : "公式資料"}）`
+      : part.source_kind === "reference"
       ? `参考データの元レコード（PC Part Dataset・${part.source_line}行目）`
       : "メーカー・認証機関の公式出典";
 
