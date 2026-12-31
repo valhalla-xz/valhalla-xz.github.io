@@ -161,6 +161,19 @@ async function loadDatabase() {
   loadStatus.hidden = !failed.length;
 }
 
+async function showSiteCatalogCount() {
+  try {
+    const index = await fetchData("./identifiers/index.json");
+    if (!Number.isSafeInteger(index.base_count) || !Number.isSafeInteger(index.count)) return;
+    const summary = $("#site-catalog-count");
+    const total = new Intl.NumberFormat("ja").format(index.base_count + index.count);
+    summary.textContent = `サイト全体 ${total} 件`;
+    summary.hidden = false;
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 function comparePower(a, b, direction) {
   const aHasPower = Number.isFinite(a.power_w);
   const bHasPower = Number.isFinite(b.power_w);
@@ -265,6 +278,8 @@ const referenceSpecs = {
 
 function updateResults(resetPage = true) {
   const keyword = search.value.trim().normalize("NFKC").toLocaleLowerCase("ja");
+  const identifierSearch = new URLSearchParams({ q: search.value.trim() });
+  $("#identifier-search-link").href = keyword ? `identifiers.html?${identifierSearch}` : "identifiers.html";
   const selectedCategory = category.value;
   const selectedSource = sourceFilter.value;
 
@@ -562,3 +577,4 @@ dialog.addEventListener("click", (event) => {
 });
 
 loadDatabase();
+showSiteCatalogCount();

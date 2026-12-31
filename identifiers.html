@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PC関連機器の型番・GTINを探せる製品識別カタログ">
+  <title>製品識別カタログ | UNKO:</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="identifiers.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <div>
+      <a class="logo" href="./">UNKO:</a>
+      <p class="subtitle">Universal Nexus of Knowledge &amp; Objects</p>
+    </div>
+    <nav aria-label="カタログ">
+      <a href="./#database">仕様・認証データ</a>
+      <a href="#identifier-sources">情報について</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h1>製品識別カタログ</h1>
+      <p>公開製品データから取り込んだメーカー、型番、GTINの参考情報を検索できます。</p>
+      <p id="identifier-total" hidden></p>
+    </section>
+
+    <section class="section" aria-labelledby="identifier-heading">
+      <h2 id="identifier-heading">製品検索</h2>
+      <form id="identifier-search" class="identifier-filters">
+        <label>メーカー・型番・GTIN
+          <input id="identifier-query" type="search" maxlength="120" placeholder="例: Canon 045H">
+        </label>
+        <label>カテゴリ
+          <select id="identifier-category" disabled>
+            <option value="all">すべて</option>
+          </select>
+        </label>
+        <button id="identifier-submit" type="submit" disabled>検索</button>
+      </form>
+
+      <div class="results-toolbar">
+        <p id="identifier-count" role="status">読み込み中…</p>
+        <nav id="identifier-pages" aria-label="ページ移動" hidden>
+          <button id="identifier-previous" type="button">前へ</button>
+          <form id="identifier-jump">
+            <label for="identifier-page">ページ</label>
+            <input id="identifier-page" type="number" min="1" step="1" inputmode="numeric">
+            <span id="identifier-page-count"></span>
+            <button type="submit">移動</button>
+          </form>
+          <button id="identifier-next" type="button">次へ</button>
+        </nav>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th scope="col">カテゴリ</th><th scope="col">メーカー</th><th scope="col">型番</th>
+              <th scope="col">GTIN</th><th scope="col">詳細</th></tr>
+          </thead>
+          <tbody id="identifier-results"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="identifier-sources">
+      <h2>情報について</h2>
+      <p>掲載項目は公開データに記載された製品識別情報です。元データの収集時期によって、現在の販売状況や表記と異なる場合があります。</p>
+      <ul>
+        <li><a href="https://webdatacommons.org/largescaleproductcorpus/v2/">Web Data Commons Product Data Corpus</a></li>
+        <li><a href="https://amazon-reviews-2023.github.io/">McAuley Lab Amazon Reviews 2023 製品メタデータ</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <dialog id="identifier-detail">
+    <div class="dialog-header">
+      <h2 id="identifier-detail-title">製品詳細</h2>
+      <form method="dialog"><button>閉じる</button></form>
+    </div>
+    <div id="identifier-detail-content"></div>
+  </dialog>
+</body>
+</html>
