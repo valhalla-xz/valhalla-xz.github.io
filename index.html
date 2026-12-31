@@ -58,7 +58,14 @@
         </label>
       </div>
 
-      <p id="count" aria-live="polite">読み込み中…</p>
+      <div class="results-toolbar">
+        <p id="count" aria-live="polite">読み込み中…</p>
+        <nav id="pagination" aria-label="検索結果のページ" hidden>
+          <button id="previous-page" type="button">前へ</button>
+          <span id="page-number" aria-live="polite"></span>
+          <button id="next-page" type="button">次へ</button>
+        </nav>
+      </div>
 
       <div class="table-container">
         <table>

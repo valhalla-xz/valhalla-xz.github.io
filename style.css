@@ -128,6 +128,26 @@ a:focus-visible {
   font-size: 0.9rem;
 }
 
+.results-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+#pagination:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+#pagination button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .table-container {
   overflow-x: auto;
 }
