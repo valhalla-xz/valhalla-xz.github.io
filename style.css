@@ -83,7 +83,7 @@ h2 {
 
 .filters {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 20px 0 12px;
 }
@@ -246,6 +246,12 @@ dialog::backdrop {
 
 .source-link {
   overflow-wrap: anywhere;
+}
+
+.source-marker {
+  display: block;
+  color: #555;
+  white-space: nowrap;
 }
 
 @media (max-width: 720px) {

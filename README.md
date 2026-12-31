@@ -9,7 +9,8 @@ PCハードウェアの仕様・互換性情報を整理する静的サイトの
 - `index.html` — ページ構造
 - `style.css` — シンプルな表示スタイル
 - `app.js` — 検索、絞り込み、並び替え、詳細表示
-- `data.json` — 製品データ
+- `data.json` — メーカー・認証機関の公式資料に基づく製品データ
+- `reference-data.json` — 出典の行番号付き参考データ
 
 ## GitHub Pagesで公開する
 
@@ -21,7 +22,7 @@ PCハードウェアの仕様・互換性情報を整理する静的サイトの
 
 ## ローカルで確認する
 
-`fetch("./data.json")` を使用しているため、`index.html` をファイルとして直接開くとブラウザによってはデータを読み込めない。Pythonが入っている場合は、このフォルダーで次を実行して `http://localhost:8000` を開く。
+データはHTTP経由で読み込む。Pythonが入っている場合は、このフォルダーで次を実行して `http://localhost:8000` を開く。
 
 ```sh
 python -m http.server 8000
@@ -35,8 +36,14 @@ python -m http.server 8000
 
 ## 収録範囲
 
-CPU、GPU、マザーボードとPC用モニターを収録する。CPUにはノートPC・サーバー向け製品、GPUにはチップ型番とボードメーカーの製品型番を含む。
+公式資料に基づくCPU、GPU、マザーボード、モニター10,000件と、参考データ30,000件を収録する。参考データにはメモリ、SSD、電源、PCケース、CPUクーラー、ケースファン、キーボード、マウス、ヘッドホン・ヘッドセットを含む。出典の絞り込みで公式資料と参考データを選べる。
 
 `source_url` にはメーカーの製品ページ、公式カタログ、GPU識別資料、または認証機関の公開資料を記載する。出典で確認できない項目は省略する。一部のGPUには、OS上で製品を照合するためのPCIデバイスIDを記載する。複数のIDが同じ製品名に対応する場合は1件にまとめる。
 
 モニターの仕様は、ENERGY STARの認証データまたはVESA AdaptiveSyncの認証一覧を出典とする。ENERGY STARの電力値はオンモードでの値を示す。VESAのリフレッシュレートは認証上の最大値を示す。
+
+## 参考データの出典
+
+PCPartPicker由来の [PC Part Dataset](https://github.com/docyx/pc-part-dataset/tree/c52a04ca9465c83997ed335f7767b09a2005dd26) から製品名と仕様を取り込み、元ファイルの該当行へリンクする。メーカー仕様との個別照合は未実施。仕様が一致する同名製品は1件にまとめ、仕様が異なる構成は個別に掲載する。電源の定格出力は製品詳細に掲載する。
+
+`python scripts/build_reference_catalog.py` で固定したリビジョンから再生成できる。取得済みのJSONLを使う場合は `--upstream-directory` でディレクトリを指定する。上流のライセンス表示は [PC-PART-DATASET-LICENSE.txt](PC-PART-DATASET-LICENSE.txt) を参照。
