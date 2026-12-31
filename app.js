@@ -20,7 +20,8 @@ let page = 1;
 const categoryNames = {
   CPU: "CPU",
   GPU: "GPU",
-  Motherboard: "マザーボード"
+  Motherboard: "マザーボード",
+  Monitor: "モニター"
 };
 
 async function loadDatabase() {
@@ -72,29 +73,35 @@ function comparePower(a, b, direction) {
 
 function getSpecs(part) {
   if (part.type === "CPU") {
-    const cores = `${part.cores ?? "?"}コア`;
-    const threads = `${part.threads ?? "?"}スレッド`;
-    const watts = Number.isFinite(part.power_w)
-      ? `${part.power_w} W (${part.power_type || "定義不明"})`
-      : "電力値未登録";
-
-    return `${cores} / ${threads} / ${watts}`;
+    return [
+      part.cores && `${part.cores}コア`,
+      part.threads && `${part.threads}スレッド`,
+      Number.isFinite(part.power_w) && `${part.power_w} W (${part.power_type || "定義不明"})`
+    ].filter(Boolean).join(" / ") || "仕様未登録";
   }
 
   if (part.type === "GPU") {
-    if (!part.vram_gb && !part.pcie && part.pci_device_ids?.length) {
-      return `PCI ID ${part.pci_device_ids.join("、")}`;
-    }
+    const connection = part.pcie || (part.pci_device_ids?.length
+      ? `PCI ID ${part.pci_device_ids.join("、")}`
+      : "");
 
-    const memory = part.vram_gb
-      ? `${part.vram_gb} GB ${part.vram_type || ""}`
-      : "VRAM未登録";
+    return [
+      part.gpu_chip,
+      part.vram_gb && `${part.vram_gb} GB ${part.vram_type || ""}`.trim(),
+      connection,
+      part.xe_cores && `${part.xe_cores} Xeコア`,
+      Number.isFinite(part.power_w) && `${part.power_w} W`
+    ].filter(Boolean).join(" / ") || "仕様未登録";
+  }
 
-    const watts = Number.isFinite(part.power_w)
-      ? ` / ${part.power_w} W`
-      : "";
-
-    return `${memory} / ${part.pcie || "PCIe未登録"}${watts}`;
+  if (part.type === "Monitor") {
+    return [
+      part.screen_size_in && `${part.screen_size_in}型`,
+      part.resolution,
+      part.panel_type,
+      part.certified_refresh_hz && `${part.certified_refresh_hz} Hz`,
+      Number.isFinite(part.power_w) && `${part.power_w} W`
+    ].filter(Boolean).join(" / ");
   }
 
   const slots = Array.isArray(part.pcie_slots)
@@ -168,7 +175,7 @@ function renderPage() {
     addCell(row, categoryNames[part.type] || part.type);
     addCell(row, part.model || "名称未登録");
     addCell(row, part.manufacturer || "不明");
-    addCell(row, part.socket || part.pcie || "—");
+    addCell(row, part.socket || part.pcie || part.display_interfaces?.join(" / ") || "—");
     addCell(row, getSpecs(part));
 
     const actionCell = document.createElement("td");
@@ -213,6 +220,21 @@ function showDetails(part) {
     pci_device_ids: "PCIデバイスID",
     part_number: "メーカー型番",
     recommended_psu_w: "推奨電源容量 (W)",
+    cache: "キャッシュ",
+    integrated_graphics: "内蔵グラフィックス",
+    launch_period: "発売時期",
+    xe_cores: "Xeコア数",
+    memory_bandwidth: "メモリ帯域幅",
+    supported_processors: "対応プロセッサ",
+    memory_capacity_spec: "メモリ容量の仕様",
+    memory_speed_spec: "メモリ速度の仕様",
+    screen_size_in: "画面サイズ (インチ)",
+    resolution: "ネイティブ解像度",
+    panel_type: "パネル方式",
+    certified_refresh_hz: "認証上の最大リフレッシュレート (Hz)",
+    display_interfaces: "映像入力・接続",
+    certification: "認証規格",
+    certified_date: "認証日",
     chipset: "チップセット",
     socket: "ソケット",
     form_factor: "フォームファクタ",
@@ -288,7 +310,7 @@ function showDetails(part) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.className = "source-link";
-    link.textContent = "メーカー公式の出典";
+    link.textContent = "メーカー・認証機関の公式出典";
 
     paragraph.append(link);
     container.append(paragraph);
