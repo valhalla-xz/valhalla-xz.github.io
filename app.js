@@ -4,8 +4,10 @@ const $ = (selector) => document.querySelector(selector);
 const results = $("#results");
 const search = $("#search");
 const category = $("#category");
+const sourceFilter = $("#source");
 const sort = $("#sort");
 const count = $("#count");
+const loadStatus = $("#load-status");
 const dialog = $("#details");
 const pagination = $("#pagination");
 const previousPage = $("#previous-page");
@@ -13,6 +15,7 @@ const nextPage = $("#next-page");
 const pageNumber = $("#page-number");
 
 const pageSize = 50;
+const collator = new Intl.Collator("ja");
 let database = [];
 let filtered = [];
 let page = 1;
@@ -21,43 +24,81 @@ const categoryNames = {
   CPU: "CPU",
   GPU: "GPU",
   Motherboard: "マザーボード",
-  Monitor: "モニター"
+  Monitor: "モニター",
+  Memory: "メモリ",
+  Storage: "SSD",
+  PowerSupply: "電源",
+  Case: "PCケース",
+  CPUCooler: "CPUクーラー",
+  CaseFan: "ケースファン",
+  Keyboard: "キーボード",
+  Mouse: "マウス",
+  Headphones: "ヘッドホン・ヘッドセット"
 };
 
-async function loadDatabase() {
-  try {
-    const response = await fetch("./data.json");
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
-
-    if (!Array.isArray(data)) {
-      throw new Error("JSONのルートは配列である必要がある");
-    }
-
-    database = data.map((part) => ({
-      part,
-      searchText: JSON.stringify(part).toLocaleLowerCase("ja")
-    }));
-    updateResults();
-  } catch (error) {
-    console.error(error);
-    count.textContent = "データの読み込みに失敗";
-    results.replaceChildren();
-
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-
-    cell.colSpan = 6;
-    cell.textContent =
-      "data.jsonを読み込めない。JSONの構文とファイルの配置を確認すること。";
-
-    row.append(cell);
-    results.append(row);
+async function fetchData(path) {
+  const response = await fetch(path);
+  if (!response.ok) {
+    throw new Error(`${path}: HTTP ${response.status}`);
   }
+  return response.json();
+}
+
+async function loadOfficialData() {
+  const entries = await fetchData("./data.json");
+  if (!Array.isArray(entries)) {
+    throw new Error("data.json: 製品リストがありません");
+  }
+  return entries;
+}
+
+async function loadReferenceData() {
+  const data = await fetchData("./reference-data.json");
+  const root = new URL(data.source_root);
+  if (root.protocol !== "https:" || !Array.isArray(data.groups)) {
+    throw new Error("reference-data.json: 出典または製品リストが無効です");
+  }
+
+  return data.groups.flatMap(({ type, source_file, products }) => {
+    const source = new URL(source_file, root);
+    if (source.origin !== root.origin || !Array.isArray(products)) {
+      throw new Error("reference-data.json: カテゴリの形式が無効です");
+    }
+    return products.map(({ source_line, ...part }) => ({
+      ...part,
+      type,
+      source_line,
+      source_kind: "reference",
+      source_url: `${source.href}#L${source_line}`
+    }));
+  });
+}
+
+async function loadDatabase() {
+  const sources = ["公式資料", "参考データ"];
+  const loaded = await Promise.allSettled([loadOfficialData(), loadReferenceData()]);
+  const failed = [];
+
+  for (const [index, result] of loaded.entries()) {
+    if (result.status === "rejected") {
+      console.error(result.reason);
+      failed.push(sources[index]);
+      continue;
+    }
+    for (const part of result.value) {
+      database.push({
+        part,
+        searchText: JSON.stringify(part).toLocaleLowerCase("ja")
+      });
+    }
+  }
+
+  database.sort((a, b) => collator.compare(a.part.model, b.part.model));
+  if (failed.length) {
+    loadStatus.textContent = `${failed.join("・")}を読み込めませんでした。`;
+    loadStatus.hidden = false;
+  }
+  updateResults();
 }
 
 function comparePower(a, b, direction) {
@@ -72,6 +113,9 @@ function comparePower(a, b, direction) {
 }
 
 function getSpecs(part) {
+  if (part.source_kind === "reference") {
+    return referenceSpecs[part.type]?.(part).filter(Boolean).join(" / ") || "仕様未登録";
+  }
   if (part.type === "CPU") {
     return [
       part.cores && `${part.cores}コア`,
@@ -120,13 +164,34 @@ function getSpecs(part) {
   ].filter(Boolean).join(" / ");
 }
 
+const referenceSpecs = {
+  Memory: (part) => [
+    `${part.memory_type}-${part.transfer_rate_mt_s}`,
+    `${part.capacity_gb} GB (${part.module_count} × ${part.module_capacity_gb} GB)`,
+    part.cas_latency && `CL${part.cas_latency}`
+  ],
+  Storage: (part) => [`${part.capacity_gb} GB`, part.form_factor, part.storage_interface],
+  PowerSupply: (part) => [`定格 ${part.rated_output_w} W`, part.form_factor, part.efficiency_rating],
+  Case: (part) => [part.form_factor, part.side_panel, part.volume_l && `${part.volume_l} L`],
+  CPUCooler: (part) => [part.radiator_mm && `${part.radiator_mm} mm ラジエーター`,
+    part.fan_rpm && `${[].concat(part.fan_rpm).join("–")} RPM`],
+  CaseFan: (part) => [`${part.fan_size_mm} mm`, part.pwm && "PWM",
+    part.fan_rpm && `${[].concat(part.fan_rpm).join("–")} RPM`],
+  Keyboard: (part) => [part.keyboard_style, part.switches, part.backlight, part.tenkeyless && "テンキーレス"],
+  Mouse: (part) => [part.tracking_method, part.max_dpi && `${part.max_dpi} DPI`],
+  Headphones: (part) => [part.headphone_style, part.enclosure_type, part.microphone && "マイク付き",
+    part.wireless ? "無線" : part.wireless === false && "有線"]
+};
+
 function updateResults() {
   const keyword = search.value.trim().toLocaleLowerCase("ja");
   const selectedCategory = category.value;
+  const selectedSource = sourceFilter.value;
 
   filtered = database
     .filter(({ part, searchText }) =>
       (selectedCategory === "all" || part.type === selectedCategory) &&
+      (selectedSource === "all" || (part.source_kind || "official") === selectedSource) &&
       searchText.includes(keyword)
     )
     .map(({ part }) => part);
@@ -135,10 +200,6 @@ function updateResults() {
     filtered.sort((a, b) => comparePower(a, b, 1));
   } else if (sort.value === "power-desc") {
     filtered.sort((a, b) => comparePower(a, b, -1));
-  } else {
-    filtered.sort((a, b) =>
-      a.model.localeCompare(b.model, "ja")
-    );
   }
 
   count.textContent = `${filtered.length} 件 / 全 ${database.length} 件`;
@@ -172,10 +233,17 @@ function renderPage() {
   for (const part of filtered.slice(start, start + pageSize)) {
     const row = document.createElement("tr");
 
-    addCell(row, categoryNames[part.type] || part.type);
+    const categoryCell = addCell(row, categoryNames[part.type] || part.type);
+    if (part.source_kind === "reference") {
+      const marker = document.createElement("small");
+      marker.className = "source-marker";
+      marker.textContent = "参考データ";
+      categoryCell.append(marker);
+    }
     addCell(row, part.model || "名称未登録");
     addCell(row, part.manufacturer || "不明");
-    addCell(row, part.socket || part.pcie || part.display_interfaces?.join(" / ") || "—");
+    addCell(row, part.socket || part.pcie || part.storage_interface || part.connection_type ||
+      part.display_interfaces?.join(" / ") || "—");
     addCell(row, getSpecs(part));
 
     const actionCell = document.createElement("td");
@@ -195,6 +263,7 @@ function addCell(row, value) {
   const cell = document.createElement("td");
   cell.textContent = String(value);
   row.append(cell);
+  return cell;
 }
 
 function showDetails(part) {
@@ -210,7 +279,9 @@ function showDetails(part) {
     "type",
     "model",
     "manufacturer",
-    "source_url"
+    "source_url",
+    "source_kind",
+    "source_line"
   ]);
 
   const labels = {
@@ -235,6 +306,37 @@ function showDetails(part) {
     display_interfaces: "映像入力・接続",
     certification: "認証規格",
     certified_date: "認証日",
+    transfer_rate_mt_s: "転送速度 (MT/s)",
+    module_count: "モジュール枚数",
+    module_capacity_gb: "1枚あたりの容量 (GB)",
+    capacity_gb: "容量 (GB)",
+    cas_latency: "CASレイテンシ",
+    storage_interface: "ストレージ接続",
+    rated_output_w: "定格出力 (W)",
+    efficiency_rating: "効率等級",
+    modular: "モジュラーケーブル",
+    side_panel: "サイドパネル",
+    included_psu_w: "付属電源の定格出力 (W)",
+    volume_l: "外形容積 (L)",
+    bays_35: "3.5インチ内部ベイ",
+    fan_rpm: "ファン回転数 (RPM)",
+    noise_db: "騒音値 (dB)",
+    radiator_mm: "ラジエーターサイズ (mm)",
+    fan_size_mm: "ファンサイズ (mm)",
+    airflow_cfm: "風量 (CFM)",
+    pwm: "PWM制御",
+    keyboard_style: "キーボードの種類",
+    switches: "スイッチ",
+    backlight: "バックライト",
+    tenkeyless: "テンキーレス",
+    connection_type: "接続方式",
+    tracking_method: "読み取り方式",
+    max_dpi: "最大 DPI",
+    hand_orientation: "利き手",
+    headphone_style: "装着方式",
+    enclosure_type: "ハウジング方式",
+    microphone: "マイク",
+    wireless: "無線接続",
     chipset: "チップセット",
     socket: "ソケット",
     form_factor: "フォームファクタ",
@@ -287,6 +389,8 @@ function showDetails(part) {
           `電気的接続: ${slot.electrical_lanes}`
         ].filter(Boolean).join(" / ");
       }).join("\n");
+    } else if (["fan_rpm", "noise_db", "airflow_cfm"].includes(key) && Array.isArray(value)) {
+      dd.textContent = value.join("–");
     } else if (Array.isArray(value)) {
       dd.textContent = value.join("、");
     } else if (typeof value === "boolean") {
@@ -310,7 +414,9 @@ function showDetails(part) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.className = "source-link";
-    link.textContent = "メーカー・認証機関の公式出典";
+    link.textContent = part.source_kind === "reference"
+      ? `参考データの元レコード（PC Part Dataset・${part.source_line}行目）`
+      : "メーカー・認証機関の公式出典";
 
     paragraph.append(link);
     container.append(paragraph);
@@ -323,6 +429,7 @@ function showDetails(part) {
 
 search.addEventListener("input", updateResults);
 category.addEventListener("change", updateResults);
+sourceFilter.addEventListener("change", updateResults);
 sort.addEventListener("change", updateResults);
 
 previousPage.addEventListener("click", () => {
