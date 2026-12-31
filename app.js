@@ -53,10 +53,15 @@ function allText(part) {
   return JSON.stringify(part).toLocaleLowerCase("ja");
 }
 
-function power(part) {
-  return Number.isFinite(part.power_w)
-    ? part.power_w
-    : Number.POSITIVE_INFINITY;
+function comparePower(a, b, direction) {
+  const aHasPower = Number.isFinite(a.power_w);
+  const bHasPower = Number.isFinite(b.power_w);
+
+  if (!aHasPower || !bHasPower) {
+    return Number(bHasPower) - Number(aHasPower);
+  }
+
+  return (a.power_w - b.power_w) * direction;
 }
 
 function getSpecs(part) {
@@ -87,14 +92,14 @@ function getSpecs(part) {
         (sum, slot) => sum + (slot.count || 1),
         0
       )
-    : 0;
+    : null;
 
   return [
     part.chipset,
     part.form_factor,
     part.memory_type,
     `${part.ram_slots ?? "?"} RAMスロット`,
-    `PCIeスロット ${slots}`
+    slots === null ? null : `PCIeスロット ${slots}`
   ].filter(Boolean).join(" / ");
 }
 
@@ -114,9 +119,9 @@ function render() {
   });
 
   if (sort.value === "power-asc") {
-    filtered.sort((a, b) => power(a) - power(b));
+    filtered.sort((a, b) => comparePower(a, b, 1));
   } else if (sort.value === "power-desc") {
-    filtered.sort((a, b) => power(b) - power(a));
+    filtered.sort((a, b) => comparePower(a, b, -1));
   } else {
     filtered.sort((a, b) =>
       a.model.localeCompare(b.model, "ja")
