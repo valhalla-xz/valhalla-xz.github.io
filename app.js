@@ -7,8 +7,15 @@ const category = $("#category");
 const sort = $("#sort");
 const count = $("#count");
 const dialog = $("#details");
+const pagination = $("#pagination");
+const previousPage = $("#previous-page");
+const nextPage = $("#next-page");
+const pageNumber = $("#page-number");
 
+const pageSize = 50;
 let database = [];
+let filtered = [];
+let page = 1;
 
 const categoryNames = {
   CPU: "CPU",
@@ -30,8 +37,11 @@ async function loadDatabase() {
       throw new Error("JSONのルートは配列である必要がある");
     }
 
-    database = data;
-    render();
+    database = data.map((part) => ({
+      part,
+      searchText: JSON.stringify(part).toLocaleLowerCase("ja")
+    }));
+    updateResults();
   } catch (error) {
     console.error(error);
     count.textContent = "データの読み込みに失敗";
@@ -47,10 +57,6 @@ async function loadDatabase() {
     row.append(cell);
     results.append(row);
   }
-}
-
-function allText(part) {
-  return JSON.stringify(part).toLocaleLowerCase("ja");
 }
 
 function comparePower(a, b, direction) {
@@ -76,6 +82,10 @@ function getSpecs(part) {
   }
 
   if (part.type === "GPU") {
+    if (!part.vram_gb && !part.pcie && part.pci_device_ids?.length) {
+      return `PCI ID ${part.pci_device_ids.join("、")}`;
+    }
+
     const memory = part.vram_gb
       ? `${part.vram_gb} GB ${part.vram_type || ""}`
       : "VRAM未登録";
@@ -97,26 +107,22 @@ function getSpecs(part) {
   return [
     part.chipset,
     part.form_factor,
-    part.memory_type,
-    `${part.ram_slots ?? "?"} RAMスロット`,
+    part.memory_type || part.memory_types?.join(" / "),
+    part.ram_slots == null ? null : `${part.ram_slots} RAMスロット`,
     slots === null ? null : `PCIeスロット ${slots}`
   ].filter(Boolean).join(" / ");
 }
 
-function render() {
+function updateResults() {
   const keyword = search.value.trim().toLocaleLowerCase("ja");
   const selectedCategory = category.value;
 
-  const filtered = database.filter((part) => {
-    const matchesCategory =
-      selectedCategory === "all" ||
-      part.type === selectedCategory;
-
-    const matchesKeyword =
-      allText(part).includes(keyword);
-
-    return matchesCategory && matchesKeyword;
-  });
+  filtered = database
+    .filter(({ part, searchText }) =>
+      (selectedCategory === "all" || part.type === selectedCategory) &&
+      searchText.includes(keyword)
+    )
+    .map(({ part }) => part);
 
   if (sort.value === "power-asc") {
     filtered.sort((a, b) => comparePower(a, b, 1));
@@ -128,8 +134,19 @@ function render() {
     );
   }
 
-  count.textContent =
-    `${filtered.length} 件 / 全 ${database.length} 件`;
+  count.textContent = `${filtered.length} 件 / 全 ${database.length} 件`;
+  page = 1;
+  renderPage();
+}
+
+function renderPage() {
+  const pageCount = Math.ceil(filtered.length / pageSize);
+  const start = (page - 1) * pageSize;
+
+  pagination.hidden = pageCount <= 1;
+  pageNumber.textContent = `${page} / ${pageCount} ページ`;
+  previousPage.disabled = page <= 1;
+  nextPage.disabled = page >= pageCount;
 
   results.replaceChildren();
 
@@ -145,7 +162,7 @@ function render() {
     return;
   }
 
-  for (const part of filtered) {
+  for (const part of filtered.slice(start, start + pageSize)) {
     const row = document.createElement("tr");
 
     addCell(row, categoryNames[part.type] || part.type);
@@ -191,6 +208,11 @@ function showDetails(part) {
 
   const labels = {
     architecture: "アーキテクチャ",
+    market_segment: "製品区分",
+    gpu_chip: "GPUチップ",
+    pci_device_ids: "PCIデバイスID",
+    part_number: "メーカー型番",
+    recommended_psu_w: "推奨電源容量 (W)",
     chipset: "チップセット",
     socket: "ソケット",
     form_factor: "フォームファクタ",
@@ -266,7 +288,7 @@ function showDetails(part) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.className = "source-link";
-    link.textContent = "メーカー公式の仕様ページ";
+    link.textContent = "メーカー公式の出典";
 
     paragraph.append(link);
     container.append(paragraph);
@@ -277,9 +299,19 @@ function showDetails(part) {
   }
 }
 
-search.addEventListener("input", render);
-category.addEventListener("change", render);
-sort.addEventListener("change", render);
+search.addEventListener("input", updateResults);
+category.addEventListener("change", updateResults);
+sort.addEventListener("change", updateResults);
+
+previousPage.addEventListener("click", () => {
+  page -= 1;
+  renderPage();
+});
+
+nextPage.addEventListener("click", () => {
+  page += 1;
+  renderPage();
+});
 
 $("#close").addEventListener("click", () => {
   dialog.close();
