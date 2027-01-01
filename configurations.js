@@ -7,6 +7,8 @@ const pagination = document.querySelector("#configuration-pagination");
 const previous = document.querySelector("#configuration-previous");
 const next = document.querySelector("#configuration-next");
 const pageLabel = document.querySelector("#configuration-page");
+const jump = document.querySelector("#configuration-jump");
+const jumpInput = document.querySelector("#configuration-jump-input");
 const pageSize = 30;
 const number = new Intl.NumberFormat("ja");
 const shardCache = new Map();
@@ -17,6 +19,9 @@ let oemCatalogue;
 let matches = [];
 let page = 1;
 let request = 0;
+let browse = false;
+let catalogueSize = 0;
+let browseEntries = [];
 
 async function readConfigurationFile(path) {
   const response = await fetch(path);
@@ -47,16 +52,17 @@ function loadFamily(key) {
   return shardCache.get(key);
 }
 
-function draw() {
+function render(rows, total) {
   results.replaceChildren();
-  const pageCount = Math.ceil(matches.length / pageSize);
+  const pageCount = Math.ceil(total / pageSize);
   table.hidden = !pageCount;
   pagination.hidden = pageCount <= 1;
   previous.disabled = page <= 1;
   next.disabled = page >= pageCount;
-  pageLabel.textContent = `${page} / ${pageCount} ページ`;
-  const start = (page - 1) * pageSize;
-  for (const [key, [model, processor, memory, storage, market, source, productName]] of matches.slice(start, start + pageSize)) {
+  pageLabel.textContent = `${number.format(page)} / ${number.format(pageCount)} ページ`;
+  jumpInput.max = pageCount;
+  jumpInput.value = page;
+  for (const [key, [model, processor, memory, storage, market, source, productName]] of rows) {
     const row = results.insertRow();
     const link = document.createElement("a");
     link.href = source || `https://psref.lenovo.com/Detail/${key}?M=${encodeURIComponent(model)}`;
@@ -72,6 +78,32 @@ function draw() {
   }
 }
 
+function draw() {
+  const start = (page - 1) * pageSize;
+  render(matches.slice(start, start + pageSize), matches.length);
+}
+
+async function showCataloguePage() {
+  const current = ++request;
+  const start = (page - 1) * pageSize;
+  const end = Math.min(start + pageSize, catalogueSize);
+  const entries = browseEntries.filter(({ offset, count }) => offset < end && offset + count > start);
+  statusMessage.textContent = "構成を読み込み中…";
+  try {
+    const chunks = await Promise.all(entries.map(async ({ key, offset }) => {
+      const rows = await loadFamily(key);
+      return rows.slice(Math.max(0, start - offset), end - offset).map((row) => [key, row]);
+    }));
+    if (current !== request) return;
+    statusMessage.textContent = `${number.format(catalogueSize)} 件中 ${number.format(start + 1)}–${number.format(end)} 件`;
+    render(chunks.flat(), catalogueSize);
+  } catch (error) {
+    if (current !== request) return;
+    statusMessage.textContent = "構成を読み込めませんでした。ページ移動か検索をやり直してください。";
+    console.error(error);
+  }
+}
+
 function normalized(value) {
   return value.normalize("NFKC").trim().toUpperCase();
 }
@@ -80,7 +112,7 @@ function modelCode(value) {
   return normalized(value).replace(/[\s.#/_-]/g, "");
 }
 
-async function search() {
+async function search(initialPage = 1) {
   if (!catalogue) return;
   const current = ++request;
   const group = family.value;
@@ -88,7 +120,12 @@ async function search() {
   const model = modelCode(term);
   const isGlobalPattern = /^[A-Z0-9]{4,40}$/.test(model);
   matches = [];
-  page = 1;
+  browse = !group && !term && catalogueSize > 0;
+  page = browse ? Math.max(1, Math.min(initialPage, Math.ceil(catalogueSize / pageSize))) : 1;
+  if (browse) {
+    await showCataloguePage();
+    return;
+  }
   draw();
   if (!group && !isGlobalPattern) {
     statusMessage.textContent = "メーカーか製品ファミリーを選ぶか、販売型番の先頭4文字以上を入力してください。";
@@ -133,7 +170,9 @@ async function initialize() {
     families = new Map();
     const manufacturerGroups = new Map([["メーカー", oemCatalogue.families]]);
     for (const entry of catalogue.families) {
-      const group = entry.line ? `Lenovo · ${entry.line}` : "Lenovoの製品ファミリー";
+      const portable = {tablet: "タブレットPC", handheld: "ハンドヘルドPC"}[entry.device_kind];
+      const label = portable || entry.line;
+      const group = label ? `Lenovo · ${label}` : "Lenovoの製品ファミリー";
       if (!manufacturerGroups.has(group)) manufacturerGroups.set(group, []);
       manufacturerGroups.get(group).push(entry);
     }
@@ -147,8 +186,13 @@ async function initialize() {
       }
       family.append(group);
     }
+    browseEntries = [...families.values()].map(({ key, count }) => {
+      const entry = { key, count, offset: catalogueSize };
+      catalogueSize += count;
+      return entry;
+    });
     document.querySelector("#configuration-total").textContent =
-      `${number.format(catalogue.count + oemCatalogue.count)} 件の販売型番`;
+      `${number.format(catalogueSize)} 件の販売型番`;
     const params = new URLSearchParams(window.location.search);
     const requestedFamily = params.get("family");
     if (families.has(requestedFamily)) family.value = requestedFamily;
@@ -157,7 +201,8 @@ async function initialize() {
     if (requestedFamily && !family.value && !query.value) {
       statusMessage.textContent = "この製品ファミリーの販売型番は未収録です。";
     } else {
-      await search();
+      const target = Number(params.get("page")) || 1;
+      await search(Number.isSafeInteger(target) ? target : 1);
     }
   } catch (error) {
     catalogue = undefined;
@@ -179,12 +224,18 @@ family.addEventListener("change", () => {
   setQueryLabel();
   search();
 });
-previous.addEventListener("click", () => {
-  page -= 1;
-  draw();
-});
-next.addEventListener("click", () => {
-  page += 1;
-  draw();
+function changePage(target) {
+  const size = browse ? catalogueSize : matches.length;
+  if (!Number.isSafeInteger(target) || target < 1 || target > Math.ceil(size / pageSize)) return;
+  page = target;
+  if (browse) showCataloguePage();
+  else draw();
+}
+
+previous.addEventListener("click", () => changePage(page - 1));
+next.addEventListener("click", () => changePage(page + 1));
+jump.addEventListener("submit", (event) => {
+  event.preventDefault();
+  changePage(jumpInput.valueAsNumber);
 });
 initialize();

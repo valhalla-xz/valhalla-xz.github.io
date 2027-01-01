@@ -28,8 +28,13 @@
   <main>
     <section class="intro">
       <h1>ハードウェア仕様・互換性データベース</h1>
-      <p>PCパーツ、PC本体、周辺機器、ネットワーク機器の仕様と登録情報を検索できるデータベース。</p>
+      <p>PCパーツ、PC本体、タブレットPC、ハンドヘルドPC、周辺機器の仕様と登録情報を検索できるデータベース。</p>
       <p id="site-catalog-count" hidden></p>
+      <ul id="catalog-counts" class="catalog-counts" hidden>
+        <li><a href="#database">仕様・認証データ <span data-catalog-count="cards"></span></a></li>
+        <li><a href="configurations.html">PCの販売型番別構成 <span data-catalog-count="configurations"></span></a></li>
+        <li><a href="identifiers.html">製品識別情報 <span data-catalog-count="identifiers"></span></a></li>
+      </ul>
     </section>
 
     <section id="database" class="section">
@@ -83,6 +88,8 @@
             </optgroup>
             <optgroup label="PC本体・デジタル機器">
               <option value="Computer">PC本体</option>
+              <option value="Tablet">タブレットPC</option>
+              <option value="HandheldPC">ハンドヘルドPC</option>
               <option value="Server">サーバー</option>
               <option value="Mobile">スマートフォン・携帯端末</option>
               <option value="AV">テレビ・映像機器</option>

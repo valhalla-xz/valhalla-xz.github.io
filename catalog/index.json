@@ -69,6 +69,18 @@
     "file": "epeat-computers.json",
     "name": "EPEAT Registry",
     "kind": "official",
-    "count": 5181
+    "count": 5368
+  },
+  {
+    "file": "portable-pcs.json",
+    "name": "メーカー公式資料",
+    "kind": "official",
+    "count": 184
+  },
+  {
+    "file": "dmi-computers.json",
+    "name": "Linux Hardware Project DMI",
+    "kind": "reference",
+    "count": 9682
   }
 ]

@@ -351,3 +351,21 @@ dialog::backdrop {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.catalog-counts:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+#configuration-jump {
+  display: flex;
+  gap: 0.45rem;
+}
+
+#configuration-jump-input {
+  width: 7em;
+}

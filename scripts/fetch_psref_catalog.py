@@ -19,6 +19,7 @@ from build_catalog_extension import clean
 PSREF_EXPORT = "https://psref.lenovo.com/api/search/DefinitionFilterAndSearch/ShowModelExcelExport"
 PSREF_TREE = "https://psref.lenovo.com/api/ph/ProductCategoryTree"
 PC_CLASSES = {"Laptops", "Desktops & AIOs", "Workstations"}
+PORTABLE_CLASSES = {"Tablets"}
 KEY = re.compile(r"[A-Za-z0-9_]+")
 CELL_REF = re.compile(r"[A-Z]+")
 COLUMNS = ("Model", "Processor", "Memory", "Storage", "Product", "Country/Region", "EAN / UPC / JAN")
@@ -36,17 +37,20 @@ def combine_drives(values):
 
 
 
-def pc_families(tree):
+def pc_families(tree, classes=PC_CLASSES):
     families = {}
     for category in tree["data"]["ProductClassificationList"]:
-        if category["ClassificationName"] not in PC_CLASSES:
+        if category["ClassificationName"] not in classes:
             continue
         for line in category["ProductLineList"]:
             for series in line["ProductSeriesList"]:
                 for item in series["ProductList"]:
                     key, model = item["ProductKey"], clean(item["ProductName"])
                     if KEY.fullmatch(key) and model:
-                        families[key] = {"name": model, "line": clean(line["ProductLine"])}
+                        families[key] = {
+                            "name": model, "line": clean(line["ProductLine"]),
+                            "classification": category["ClassificationName"],
+                        }
     if not families:
         raise ValueError("No PC families in the PSREF product tree")
     return families
@@ -140,6 +144,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshots", type=Path)
     parser.add_argument("--family", action="append", default=[])
+    parser.add_argument("--tablets", action="store_true", help="download tablet families only")
     args = parser.parse_args()
     directory = args.snapshots
     (directory / "model-columns").mkdir(exist_ok=True, parents=True)
@@ -148,7 +153,7 @@ def main():
         raw = fetch(PSREF_TREE, 2_000_000)
         pc_families(json.loads(raw))
         tree.write_bytes(raw)
-    families = pc_families(json.loads(tree.read_text()))
+    families = pc_families(json.loads(tree.read_text()), PORTABLE_CLASSES if args.tablets else PC_CLASSES)
     selected = [key for key in families if not args.family or key in args.family]
     done = total_rows = available = 0
     with ThreadPoolExecutor(max_workers=7) as pool:
