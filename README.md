@@ -39,7 +39,7 @@ python -m http.server 8000
 
 ## 収録範囲
 
-収録件数は100万件。仕様・認証データ10万件と製品識別情報90万件を掲載する。
+収録件数は1,025,130件。仕様・認証・メーカー資料などの製品カード125,130件と、製品識別情報900,000件を掲載する。
 
 仕様・認証データではCPU、GPU、マザーボード、メモリ、ストレージなどのPCパーツに加え、PC本体、サーバー、周辺機器、ネットワーク機器などを検索できる。出典の絞り込みで公式資料と参考データを選べる。
 
@@ -47,7 +47,7 @@ python -m http.server 8000
 
 `source_url` にはメーカーの製品ページ、公式カタログ、GPU識別資料、または認証機関の公開資料を記載する。出典で確認できない項目は省略する。一部のGPUには、OS上で製品を照合するためのPCIデバイスIDを記載する。複数のIDが同じ製品名に対応する場合は1件にまとめる。
 
-モニターの仕様は、ENERGY STARの認証データまたはVESA AdaptiveSyncの認証一覧を出典とする。ENERGY STARの電力値はオンモードでの値を示す。VESAのリフレッシュレートは認証上の最大値を示す。
+モニターの認証情報は、ENERGY STARの認証データまたはVESA AdaptiveSyncの認証一覧を出典とする。ENERGY STARの電力値はオンモードでの値を示す。VESAのリフレッシュレートは認証上の最大値を示す。
 
 ## 参考データの出典
 
@@ -56,3 +56,5 @@ PCPartPicker由来の [PC Part Dataset](https://github.com/docyx/pc-part-dataset
 `python scripts/build_reference_catalog.py` で固定したリビジョンから再生成できる。取得済みのJSONLを使う場合は `--upstream-directory` でディレクトリを指定する。上流のライセンス表示は [PC-PART-DATASET-LICENSE.txt](PC-PART-DATASET-LICENSE.txt) を参照。
 
 追加6万件の出典、収録条件、再生成に必要なファイルは [追加カタログの出典](catalog/SOURCES.md) を参照。
+
+PCに絞った追加25,130件の出典、項目の定義、再生成手順は [PC追加カタログの出典](catalog/PC-SOURCES.md) を参照。

@@ -59,7 +59,8 @@ const categoryNames = {
   ThermalPaste: "熱伝導グリス",
   UPS: "UPS",
   Webcam: "ウェブカメラ",
-  NetworkCard: "ネットワークカード"
+  NetworkCard: "ネットワークカード",
+  CaptureCard: "キャプチャーカード"
 };
 
 async function fetchData(path) {
@@ -229,6 +230,7 @@ function getSpecs(part) {
       part.processor,
       part.system_memory_gb && `${part.system_memory_gb} GB RAM`,
       part.capacity_gb && `${part.capacity_gb} GB`,
+      part.reported_capacity_gb && `${part.reported_capacity_gb} GB（実機報告）`,
       part.wifi_standards?.filter(Boolean).map((standard) => `Wi-Fi ${standard}`).join("、"),
       part.frequency_bands,
       part.usb_speed,
@@ -253,22 +255,26 @@ function getSpecs(part) {
     part.form_factor,
     part.memory_type || part.memory_types?.join(" / "),
     part.ram_slots == null ? null : `${part.ram_slots} RAMスロット`,
-    slots === null ? null : `PCIeスロット ${slots}`
+    slots === null ? null : `PCIeスロット ${slots}`,
+    part.pcie_slot_layout?.length && `PCIe: ${part.pcie_slot_layout.join(" / ")}`
   ].filter(Boolean).join(" / ");
 }
 
 const referenceSpecs = {
   Memory: (part) => [
-    `${part.memory_type}-${part.transfer_rate_mt_s}`,
-    `${part.capacity_gb} GB (${part.module_count} × ${part.module_capacity_gb} GB)`,
+    [part.memory_type, part.transfer_rate_mt_s].filter(Boolean).join("-"),
+    part.capacity_gb && `${part.capacity_gb} GB${part.module_count && part.module_capacity_gb
+      ? ` (${part.module_count} × ${part.module_capacity_gb} GB)` : ""}`,
     part.cas_latency && `CL${part.cas_latency}`
   ],
-  Storage: (part) => [`${part.capacity_gb} GB`, part.form_factor, part.storage_interface],
-  PowerSupply: (part) => [`定格 ${part.rated_output_w} W`, part.form_factor, part.efficiency_rating],
+  Storage: (part) => [part.capacity_gb && `${part.capacity_gb} GB`,
+    part.reported_capacity_gb && `${part.reported_capacity_gb} GB（実機報告）`,
+    part.form_factor, part.storage_interface],
+  PowerSupply: (part) => [part.rated_output_w && `定格 ${part.rated_output_w} W`, part.form_factor, part.efficiency_rating],
   Case: (part) => [part.form_factor, part.side_panel, part.volume_l && `${part.volume_l} L`],
   CPUCooler: (part) => [part.radiator_mm && `${part.radiator_mm} mm ラジエーター`,
     part.fan_rpm && `${[].concat(part.fan_rpm).join("–")} RPM`],
-  CaseFan: (part) => [`${part.fan_size_mm} mm`, part.pwm && "PWM",
+  CaseFan: (part) => [part.fan_size_mm && `${part.fan_size_mm} mm`, part.pwm && "PWM",
     part.fan_rpm && `${[].concat(part.fan_rpm).join("–")} RPM`],
   Keyboard: (part) => [part.keyboard_style, part.switches, part.backlight, part.tenkeyless && "テンキーレス"],
   Mouse: (part) => [part.tracking_method, part.max_dpi && `${part.max_dpi} DPI`],
@@ -338,7 +344,7 @@ function renderPage() {
     addCell(row, part.model || "名称未登録");
     addCell(row, part.manufacturer || "不明");
     addCell(row, part.socket || part.pcie || part.storage_interface || part.connection_type ||
-      part.display_interfaces?.join(" / ") || "—");
+      [].concat(part.display_interfaces || []).join(" / ") || "—");
     addCell(row, getSpecs(part));
 
     const actionCell = document.createElement("td");
@@ -479,6 +485,20 @@ function showDetails(part) {
     vram_type: "VRAM規格",
     ram_slots: "RAMスロット数",
     pcie_slots: "PCIeスロット構成",
+    pcie_slot_layout: "PCIeスロット構成（参考）",
+    m2_interfaces: "M.2接続規格",
+    slot_width: "占有スロット幅",
+    max_gpu_length_mm: "GPU搭載可能長 (mm)",
+    max_cpu_cooler_height_mm: "CPUクーラー搭載可能高 (mm)",
+    supported_board_sizes: "対応マザーボード規格",
+    supported_psu_sizes: "対応電源規格",
+    supported_sockets: "対応ソケット",
+    height_mm: "高さ (mm)",
+    adaptive_sync: "可変リフレッシュレート方式",
+    keyboard_layout: "キーボード配列",
+    product_series: "製品シリーズ",
+    system_id: "DellシステムID",
+    reported_capacity_gb: "実機報告の容量 (GB)",
     wifi: "Wi-Fi",
     wifi_standard: "Wi-Fi規格",
     bluetooth: "Bluetooth",
