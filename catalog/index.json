@@ -34,5 +34,35 @@
     "name": "Best Buy Open Data",
     "kind": "reference",
     "count": 7406
+  },
+  {
+    "file": "pc-lenovo.json",
+    "name": "Lenovo PSREF",
+    "kind": "official",
+    "count": 1098
+  },
+  {
+    "file": "pc-dell.json",
+    "name": "Dell Driver Pack / PC Catalog",
+    "kind": "official",
+    "count": 281
+  },
+  {
+    "file": "pc-opendb-components.json",
+    "name": "BuildCores OpenDB",
+    "kind": "reference",
+    "count": 17327
+  },
+  {
+    "file": "pc-opendb-peripherals.json",
+    "name": "BuildCores OpenDB",
+    "kind": "reference",
+    "count": 5718
+  },
+  {
+    "file": "pc-smart.json",
+    "name": "Linux Hardware Project SMART",
+    "kind": "reference",
+    "count": 706
   }
 ]
