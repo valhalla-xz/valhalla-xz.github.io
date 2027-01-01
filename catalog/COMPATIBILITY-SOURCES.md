@@ -18,9 +18,9 @@ ASUSのCPUサポート表では、メーカーが示すPCBとBIOSの条件をそ
 
 ## 完成品PC
 
-Lenovo PSREFのモデル表を製品ファミリーごとにエクスポートした。販売型番（MTM）とファミリー名を照合し、CPU、メモリ容量、ストレージ容量が揃った183,441件を54製品ファミリーから収録した。ファミリー絞り込みなしで検索する場合は、MTMの先頭4文字から担当ファイルを特定する。製品ファミリーを選ぶとCPU、メモリ、ストレージ、販売地域でも絞り込める。
+Lenovo PSREFのモデル表を製品ファミリーごとにエクスポートした。販売型番（MTM）とファミリー名を照合し、CPU、メモリ容量、ストレージ容量が揃った2,086,291件を1,152製品ファミリーから収録した。ファミリー絞り込みなしで検索する場合は、MTMの先頭4文字から担当ファイルを特定する。製品ファミリーを選ぶとCPU、メモリ、ストレージ、販売地域でも絞り込める。
 
-ThinkPad、ThinkCentre、ThinkStation、Legion、Yogaを対象とし、構成が未確定のCTOモデルは省略した。既存のLenovoカードや製品識別データと、同一の型番または取得できたGTINで照合する。販売地域はPSREFモデル表の `Country/Region` を表示する。各MTMのリンク先は [Lenovo PSREFのモデル詳細](https://psref.lenovo.com/Detail/ThinkPad_T14_Gen_5_Intel?M=21ML00EXGR)。
+Lenovo PSREFのノートPC、デスクトップ・一体型PC、ワークステーションを対象とし、構成が未確定のCTOモデルは省略した。既存のLenovoカードや製品識別データと、同一の型番または取得できたGTINで照合する。販売地域はPSREFモデル表の `Country/Region` を表示する。ワークステーションでNVMeとSATA/SASが別欄にある場合は、搭載される両方をストレージ欄に掲載する。各MTMのリンク先は [Lenovo PSREFのモデル詳細](https://psref.lenovo.com/Detail/ThinkPad_T14_Gen_5_Intel?M=21ML00EXGR)。
 
 ## 再生成
 
@@ -32,3 +32,15 @@ python scripts/build_compatibility_catalog.py /path/to/snapshots
 ```
 
 両コマンドの `--only boards` または `--only configurations` で範囲を指定できる。取得済みのスナップショットを更新する場合は、新しい保存先を指定する。ファミリーを増やすには同じ保存先に `--only configurations --family 製品キー` でエクスポートを追加し、再生成する。モデル表は `models/<製品キー>.xlsx`、マザーボードは `docs/` とメーカーURLの対応表 `requests.json` を参照する。
+
+
+### PSREFのPC全ファミリーを取り込む
+
+```sh
+python scripts/fetch_psref_catalog.py /path/to/snapshots
+python scripts/build_compatibility_catalog.py /path/to/snapshots --only configurations
+```
+
+[Lenovoの公式モデル表エクスポート](https://psref.lenovo.com/FAQ/?id=FC65089F-1251-48B9-B9B2-13123877512A)から、構成ページで使う列と型番の照合に必要な列だけをスナップショットに保存する。公開済みの構成がある場合は、未取得のファミリーも含めて引き継ぐ。
+
+追加ファイルはファミリーごとにCPU・メモリ・ストレージの組と販売地域を共通化し、販売型番から参照する。検索ページは目録と型番の先頭4文字に対応するファミリーを読み込む。既存の配列形式にも対応するため、既存と新規のファイルを同じ目録から検索できる。
