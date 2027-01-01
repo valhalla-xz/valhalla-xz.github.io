@@ -13,6 +13,7 @@ const shardCache = new Map();
 
 let catalogue;
 let families;
+let oemCatalogue;
 let matches = [];
 let page = 1;
 let request = 0;
@@ -47,15 +48,17 @@ function draw() {
   next.disabled = page >= pageCount;
   pageLabel.textContent = `${page} / ${pageCount} ページ`;
   const start = (page - 1) * pageSize;
-  for (const [key, [model, processor, memory, storage, market]] of matches.slice(start, start + pageSize)) {
+  for (const [key, [model, processor, memory, storage, market, source, productName]] of matches.slice(start, start + pageSize)) {
     const row = results.insertRow();
     const link = document.createElement("a");
-    link.href = `https://psref.lenovo.com/Detail/${key}?M=${encodeURIComponent(model)}`;
+    link.href = source || `https://psref.lenovo.com/Detail/${key}?M=${encodeURIComponent(model)}`;
     link.textContent = model;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     row.insertCell().append(link);
-    for (const value of [families.get(key).name, processor, memory, storage, market]) {
+    const product = families.get(key);
+    const description = productName ? `${product.name} · ${productName}` : product.name;
+    for (const value of [description, processor, memory, storage, market]) {
       row.insertCell().textContent = value || "—";
     }
   }
@@ -65,28 +68,36 @@ function normalized(value) {
   return value.normalize("NFKC").trim().toUpperCase();
 }
 
+function modelCode(value) {
+  return normalized(value).replace(/[\s.#/_-]/g, "");
+}
+
 async function search() {
   if (!catalogue) return;
   const current = ++request;
   const group = family.value;
   const term = normalized(query.value);
-  const model = term.replace(/\s+/g, "");
-  const isGlobalPattern = /^[A-Z0-9]{4,10}$/.test(model);
+  const model = modelCode(term);
+  const isGlobalPattern = /^[A-Z0-9]{4,40}$/.test(model);
   matches = [];
   page = 1;
   draw();
   if (!group && !isGlobalPattern) {
-    statusMessage.textContent = "製品ファミリーを選ぶか、販売型番の先頭4文字以上を入力してください。";
+    statusMessage.textContent = "メーカーか製品ファミリーを選ぶか、販売型番の先頭4文字以上を入力してください。";
     return;
   }
 
-  const keys = group ? [group] : catalogue.prefixes[model.slice(0, 4)] || [];
+  const prefix = model.slice(0, 4);
+  const keys = group ? [group] : [
+    ...(catalogue.prefixes[prefix] || []),
+    ...(oemCatalogue.prefixes[prefix] || []),
+  ];
   statusMessage.textContent = "構成を検索中…";
   try {
     const loaded = await Promise.all(keys.map(loadFamily));
     if (current !== request) return;
     matches = loaded.flatMap((rows, index) => rows.filter((row) =>
-      group ? normalized(row.join(" ")).includes(term) : row[0].startsWith(model)
+      group ? normalized(row.filter((_, i) => i !== 5).join(" ")).includes(term) : modelCode(row[0]).startsWith(model)
     ).map((row) => [keys[index], row]));
     statusMessage.textContent = matches.length ? `${number.format(matches.length)} 件` : "一致する構成がありません。";
     draw();
@@ -99,11 +110,31 @@ async function search() {
 
 async function initialize() {
   try {
-    catalogue = await readConfigurationFile("./configurations/index.json");
-    families = new Map(catalogue.families.filter((item) => /^[A-Za-z0-9_]+$/.test(item.key))
-      .map((item) => [item.key, item]));
-    for (const item of families.values()) family.add(new Option(item.name, item.key));
-    document.querySelector("#configuration-total").textContent = `${number.format(catalogue.count)} 件の販売型番`;
+    const loaded = await Promise.allSettled([
+      readConfigurationFile("./configurations/index.json"),
+      readConfigurationFile("./configurations/oem-index.json"),
+    ]);
+    if (loaded.every((item) => item.status === "rejected")) throw loaded[0].reason;
+    [catalogue, oemCatalogue] = loaded.map((item) => item.status === "fulfilled"
+      ? item.value : { count: 0, families: [], prefixes: {} });
+    if (loaded.some((item) => item.status === "rejected")) {
+      const warning = document.querySelector("#configuration-load-warning");
+      warning.textContent = "一部のメーカーの構成カタログを読み込めませんでした。";
+      warning.hidden = false;
+    }
+    families = new Map();
+    for (const [label, items] of [["メーカー", oemCatalogue.families], ["Lenovoの製品ファミリー", catalogue.families]]) {
+      const group = document.createElement("optgroup");
+      group.label = label;
+      for (const item of items) {
+        if (!/^[A-Za-z0-9_]+$/.test(item.key)) continue;
+        families.set(item.key, item);
+        group.append(new Option(item.name, item.key));
+      }
+      family.append(group);
+    }
+    document.querySelector("#configuration-total").textContent =
+      `${number.format(catalogue.count + oemCatalogue.count)} 件の販売型番`;
     const params = new URLSearchParams(window.location.search);
     const requestedFamily = params.get("family");
     if (families.has(requestedFamily)) family.value = requestedFamily;
