@@ -314,3 +314,40 @@ dialog::backdrop {
     grid-template-columns: 1fr;
   }
 }
+
+.compatibility-section {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid #ddd;
+}
+
+.compatibility-section h3 {
+  margin: 0 0 4px;
+}
+
+.compatibility-section label {
+  margin: 12px 0;
+}
+
+.compatibility-section table td:first-child {
+  min-width: 9rem;
+}
+
+.configuration-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+#configuration-pagination:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+@media (max-width: 600px) {
+  .configuration-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
