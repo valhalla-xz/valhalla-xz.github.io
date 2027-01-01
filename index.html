@@ -7,6 +7,7 @@
   <meta name="description" content="PCハードウェアの仕様・互換性データベース">
   <title>UNKO: — ハードウェアデータベース</title>
   <link rel="stylesheet" href="style.css">
+  <script src="compatibility.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -18,6 +19,7 @@
     <nav>
       <a href="#database">仕様・認証データ</a>
       <a href="identifiers.html">製品識別カタログ</a>
+      <a href="configurations.html">PCの販売型番別構成</a>
       <a href="#about">概要</a>
       <a href="#sources">情報について</a>
     </nav>
@@ -117,6 +119,7 @@
       <div class="results-toolbar">
         <p id="count" aria-live="polite">読み込み中…</p>
         <a id="identifier-search-link" href="identifiers.html">型番・GTINの参考情報を探す</a>
+        <a id="configuration-search-link" href="configurations.html" hidden>この販売型番のPC構成を探す</a>
         <nav id="pagination" aria-label="検索結果のページ" hidden>
           <button id="previous-page" type="button">前へ</button>
           <span id="page-number" aria-live="polite"></span>

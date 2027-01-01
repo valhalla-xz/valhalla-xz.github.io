@@ -222,7 +222,7 @@ async function start() {
       categorySelect.append(option);
     }
     const total = byId("identifier-total");
-    total.textContent = `サイト全体 ${number.format(catalogue.base_count + catalogue.count)} 件`;
+    total.textContent = `サイト全体 ${number.format(catalogue.base_count + catalogue.count + (catalogue.configuration_count ?? 0))} 件`;
     total.hidden = false;
     query.value = new URLSearchParams(location.search).get("q")?.slice(0, 120) || "";
     categorySelect.disabled = false;

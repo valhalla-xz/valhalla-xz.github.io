@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PCの販売型番別構成 | UNKO:</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="configurations.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <a class="logo" href="./">UNKO:</a>
+    <nav aria-label="サイト内ナビゲーション">
+      <a href="index.html#database">仕様・認証データ</a>
+      <a href="identifiers.html">製品識別カタログ</a>
+    </nav>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>PCの販売型番別構成</h1>
+      <p>Lenovo PSREFで公開された販売型番（MTM）ごとの搭載CPU・メモリ・ストレージ。</p>
+      <p id="configuration-total"></p>
+    </section>
+    <section class="section" aria-label="販売型番を検索">
+      <form id="configuration-form" class="configuration-filters">
+        <label>製品ファミリー
+          <select id="configuration-family">
+            <option value="">すべての製品ファミリー</option>
+          </select>
+        </label>
+        <label><span id="configuration-query-label">販売型番の先頭4文字以上</span>
+          <input id="configuration-query" type="search" autocapitalize="off" autocomplete="off">
+        </label>
+        <button type="submit">検索</button>
+      </form>
+      <div class="results-toolbar">
+        <p id="configuration-status" role="status">目録を読み込み中…</p>
+        <nav id="configuration-pagination" aria-label="構成の検索結果ページ" hidden>
+          <button id="configuration-previous" type="button">前へ</button>
+          <span id="configuration-page"></span>
+          <button id="configuration-next" type="button">次へ</button>
+        </nav>
+      </div>
+      <div id="configuration-table" class="table-container" hidden>
+        <table aria-label="販売型番別のPC構成">
+          <thead>
+            <tr><th scope="col">販売型番・出典</th><th scope="col">製品ファミリー</th><th scope="col">CPU</th>
+              <th scope="col">メモリ</th><th scope="col">ストレージ</th><th scope="col">販売地域</th></tr>
+          </thead>
+          <tbody id="configuration-results"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

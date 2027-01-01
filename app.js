@@ -167,7 +167,7 @@ async function showSiteCatalogCount() {
     const index = await fetchData("./identifiers/index.json");
     if (!Number.isSafeInteger(index.base_count) || !Number.isSafeInteger(index.count)) return;
     const summary = $("#site-catalog-count");
-    const total = new Intl.NumberFormat("ja").format(index.base_count + index.count);
+    const total = new Intl.NumberFormat("ja").format(index.base_count + index.count + (index.configuration_count ?? 0));
     summary.textContent = `サイト全体 ${total} 件`;
     summary.hidden = false;
   } catch (error) {
@@ -286,6 +286,9 @@ function updateResults(resetPage = true) {
   const keyword = search.value.trim().normalize("NFKC").toLocaleLowerCase("ja");
   const identifierSearch = new URLSearchParams({ q: search.value.trim() });
   $("#identifier-search-link").href = keyword ? `identifiers.html?${identifierSearch}` : "identifiers.html";
+  const configurationLink = $("#configuration-search-link");
+  configurationLink.href = `configurations.html?${identifierSearch}`;
+  configurationLink.hidden = !/^(?=.*[a-z])(?=.*\d)[a-z0-9]{10}$/.test(keyword);
   const selectedCategory = category.value;
   const selectedSource = sourceFilter.value;
 
@@ -565,6 +568,10 @@ function showDetails(part) {
     paragraph.append(link);
     container.append(paragraph);
   }
+
+  const extra = document.createElement("div");
+  container.append(extra);
+  addHardwareDetails(part, extra);
 
   if (typeof dialog.showModal === "function") {
     dialog.showModal();
