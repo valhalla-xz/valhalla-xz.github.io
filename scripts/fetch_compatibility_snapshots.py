@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 from build_catalog_extension import ROOT
 from build_compatibility_catalog import read, write
+from fetch_psref_catalog import PSREF_EXPORT
 
 FAMILIES = re.compile(
     r"^ThinkPad_(?:(?:T14s?|E14|L14|P14s)_Gen_[45678]_|X1_Carbon_Gen_1[34]|P1_Gen_[6789])"
@@ -20,7 +21,6 @@ FAMILIES = re.compile(
     r"|^Yoga_(?:7_2_in_1|Slim_7_14I(?:MH9|LL1[01]))"
 )
 ASUS_TABS = {"cpu": "helpdesk_cpu/", "qvl": "helpdesk_qvl_memory/", "tech": "techspec/"}
-PSREF_EXPORT = "https://psref.lenovo.com/api/search/DefinitionFilterAndSearch/ShowModelExcelExport"
 
 
 def motherboard_sources():

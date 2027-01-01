@@ -64,5 +64,11 @@
     "name": "Linux Hardware Project SMART",
     "kind": "reference",
     "count": 706
+  },
+  {
+    "file": "epeat-computers.json",
+    "name": "EPEAT Registry",
+    "kind": "official",
+    "count": 5181
   }
 ]

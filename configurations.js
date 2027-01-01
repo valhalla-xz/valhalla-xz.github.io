@@ -24,9 +24,17 @@ async function readConfigurationFile(path) {
   return response.json();
 }
 
+function unpackConfigurations(data) {
+  if (Array.isArray(data)) return data;
+  if (!Array.isArray(data.records) || !Array.isArray(data.specs) || !Array.isArray(data.markets)) {
+    throw new Error("構成ファイルの形式が無効です。");
+  }
+  return data.records.map(([model, spec, market]) => [model, ...data.specs[spec], data.markets[market]]);
+}
+
 function loadFamily(key) {
   if (!shardCache.has(key)) {
-    shardCache.set(key, readConfigurationFile(`configurations/${key}.json`).then((rows) => {
+    shardCache.set(key, readConfigurationFile(`configurations/${key}.json`).then(unpackConfigurations).then((rows) => {
       if (!Array.isArray(rows) || rows.length !== families.get(key).count) {
         throw new Error(`構成の件数が一致しません: ${key}`);
       }
@@ -123,7 +131,13 @@ async function initialize() {
       warning.hidden = false;
     }
     families = new Map();
-    for (const [label, items] of [["メーカー", oemCatalogue.families], ["Lenovoの製品ファミリー", catalogue.families]]) {
+    const manufacturerGroups = new Map([["メーカー", oemCatalogue.families]]);
+    for (const entry of catalogue.families) {
+      const group = entry.line ? `Lenovo · ${entry.line}` : "Lenovoの製品ファミリー";
+      if (!manufacturerGroups.has(group)) manufacturerGroups.set(group, []);
+      manufacturerGroups.get(group).push(entry);
+    }
+    for (const [label, items] of manufacturerGroups) {
       const group = document.createElement("optgroup");
       group.label = label;
       for (const item of items) {

@@ -16,6 +16,7 @@ from lxml import html
 from openpyxl import load_workbook
 
 from build_catalog_extension import ROOT, clean, identity
+from fetch_psref_catalog import COLUMNS, KEY, combine_drives, pc_families, storage_columns
 
 MTM = re.compile(r"(?=[A-Z0-9]{10}$)(?=.*[A-Z])(?=.*\d)[A-Z0-9]+")
 SHARING = re.compile(r"shar(?:e|es|ing)|disabl|unavailable|cannot|will not|switch", re.I)
@@ -51,11 +52,68 @@ def gtin(value):
     return value.zfill(14) if re.fullmatch(r"(?:\d{8}|\d{12,14})", value) and int(value) else ""
 
 
+def workbook_rows(path):
+    book = load_workbook(path, read_only=True, data_only=True)
+    try:
+        rows = book.active.values
+        columns = {str(name).strip(): index for index, name in enumerate(next(rows, ()))}
+        drives = storage_columns(columns)
+        if not {"Model", "Processor", "Memory", "Product"} <= columns.keys() or not drives:
+            return
+        for row in rows:
+            values = [row[columns[name]] if name in columns else "" for name in COLUMNS]
+            values[3] = combine_drives(row[columns[name]] for name in drives)
+            yield values
+    finally:
+        book.close()
+
+
+def model_sources(snapshots):
+    projected = set()
+    for path in sorted((snapshots / "model-columns").glob("*.json.gz")):
+        key = path.name.removesuffix(".json.gz")
+        if KEY.fullmatch(key):
+            with gzip.open(path, "rt", encoding="utf-8") as stream:
+                yield key, json.load(stream)
+            projected.add(key)
+    for path in sorted((snapshots / "models").glob("*.xlsx")):
+        if path.stem not in projected and KEY.fullmatch(path.stem):
+            yield path.stem, workbook_rows(path)
+
+
+def unpack_models(data):
+    if isinstance(data, list):
+        return data
+    return [[model, *data["specs"][spec], data["markets"][market]]
+            for model, spec, market in data["records"]]
+
+
+def pack_models(rows):
+    specs = {}
+    markets = {}
+    records = []
+    for model, cpu, memory, storage, market in rows:
+        spec = specs.setdefault((cpu, memory, storage), len(specs))
+        market_index = markets.setdefault(market, len(markets))
+        records.append([model, spec, market_index])
+    return dict(records=records, specs=list(specs), markets=list(markets))
+
+
 def configurations(snapshots):
+    output = ROOT / "configurations"
+    output.mkdir(exist_ok=True)
+    previous = read(output / "index.json") if (output / "index.json").exists() else {"families": []}
     families = {
-        p["source_url"].rsplit("/", 1)[-1]: p for p in read(ROOT / "catalog/pc-lenovo.json")
+        p["source_url"].rsplit("/", 1)[-1]: p["model"] for p in read(ROOT / "catalog/pc-lenovo.json")
         if p["type"] == "Computer"
     }
+    tree = snapshots / "psref-families.json"
+    tree_families = pc_families(read(tree)) if tree.exists() else {}
+    families.update({key: item["name"] for key, item in tree_families.items()})
+    # Keep already published configurations when expanding from an incomplete set of exports.
+    families.update({entry["key"]: entry["name"] for entry in previous["families"]})
+    normalized_families = {key: identity("Lenovo", name) for key, name in families.items()}
+
     existing_models = {identity("Lenovo", model)[1] for p in products()
                        if p.get("manufacturer", "").casefold() == "lenovo" for model in keys(p)}
     existing_gtins = set()
@@ -66,64 +124,60 @@ def configurations(snapshots):
                 if code := gtin(product_gtin):
                     existing_gtins.add(code)
 
+    baseline = {}
     records = {}
     conflicts = set()
-    for path in sorted((snapshots / "models").glob("*.xlsx")):
-        family = families.get(path.stem)
-        if not family:
+    for entry in previous["families"]:
+        key = entry["key"]
+        rows = unpack_models(read(output / f"{key}.json"))
+        if len(rows) != entry["count"]:
+            raise ValueError(f"Previous configuration count does not match: {key}")
+        baseline[key] = entry
+        for row in rows:
+            records[row[0]] = (key, row)
+    published = set(records)
+
+    for key, rows in model_sources(snapshots):
+        if key not in families:
             continue
-        if not re.fullmatch(r"[A-Za-z0-9_]+", path.stem):
-            continue
-        book = load_workbook(path, read_only=True, data_only=True)
-        try:
-            rows = book.active.values
-            columns = {str(name).strip(): pos for pos, name in enumerate(next(rows))}
-            if not {"Model", "Processor", "Memory", "Storage", "Product"} <= columns.keys():
+        family = normalized_families[key]
+        for code, processor, ram, drive, product, region, barcode in rows:
+            model = clean(code).upper()
+            if not MTM.fullmatch(model) or model.endswith("CTO") or model[4:7] == "CTO":
                 continue
-            for row in rows:
-                def field(label):
-                    return clean(row[columns[label]]) if label in columns else ""
+            if model in published or model.casefold() in existing_models or gtin(clean(barcode)) in existing_gtins:
+                continue
+            if identity("Lenovo", clean(product)) != family:
+                continue
+            cpu = clean(processor).split(",", 1)[0].strip()
+            memory, storage = clean(ram), clean(drive)
+            if any(DEFAULT.fullmatch(value) for value in (cpu, memory, storage)):
+                continue
+            if any(not re.search(r"\d\s*(?:GB|TB)\b", value, re.I) for value in (memory, storage)):
+                continue
+            item = (key, [model, cpu, memory, storage, clean(region)])
+            if model in records and records[model] != item:
+                conflicts.add(model)
+            records[model] = item
 
-                model = field("Model").upper()
-                product_gtin = gtin(field("EAN / UPC / JAN"))
-                if not MTM.fullmatch(model) or model.endswith("CTO") or model[4:7] == "CTO":
-                    continue
-                if model.casefold() in existing_models or product_gtin in existing_gtins:
-                    continue
-                if identity("Lenovo", field("Product")) != identity("Lenovo", family["model"]):
-                    continue
-                cpu = field("Processor").split(",", 1)[0].strip()
-                memory, storage = field("Memory"), field("Storage")
-                country = field("Country/Region")
-                if any(DEFAULT.fullmatch(value) for value in (cpu, memory, storage)):
-                    continue
-                if not re.search(r"\d\s*(?:GB|TB)\b", memory, re.I) or not re.search(r"\d\s*(?:GB|TB)\b", storage, re.I):
-                    continue
-                item = (path.stem, [model, cpu, memory, storage, country])
-                if model in records and records[model] != item:
-                    conflicts.add(model)
-                records[model] = item
-        finally:
-            book.close()
-
-    output = ROOT / "configurations"
-    output.mkdir(exist_ok=True)
-    previous = read(output / "index.json") if (output / "index.json").exists() else {"families": []}
     shards = defaultdict(list)
     prefixes = defaultdict(set)
     for model, (key, row) in sorted(records.items()):
-        if model in conflicts:
-            continue
-        shards[key].append(row)
-        prefixes[model[:4]].add(key)
+        if model not in conflicts:
+            shards[key].append(row)
+            prefixes[model[:4]].add(key)
     if not shards:
         raise ValueError("No PSREF export rows matched the registered product families")
     index = []
-    for key in sorted(shards, key=lambda item: families[item]["model"].casefold()):
-        write(output / f"{key}.json", shards[key])
-        index.append(dict(key=key, name=families[key]["model"], count=len(shards[key])))
-    for key in {entry["key"] for entry in previous["families"]} - shards.keys():
-        (output / f"{key}.json").unlink(missing_ok=True)
+    for key in sorted(shards, key=lambda item: families[item].casefold()):
+        rows = shards[key]
+        entry = dict(key=key, name=families[key], count=len(rows))
+        line = tree_families.get(key, baseline.get(key, {})).get("line")
+        if line:
+            entry["line"] = line
+        if entry["count"] != baseline.get(key, {}).get("count"):
+            write(output / f"{key}.json", pack_models(rows))
+        index.append(entry)
     count = sum(len(rows) for rows in shards.values())
     write(output / "index.json", dict(count=count, families=index,
                                       prefixes={key: sorted(files) for key, files in sorted(prefixes.items())}))
@@ -131,7 +185,8 @@ def configurations(snapshots):
     identifiers = read(ids_path)
     identifiers["configuration_count"] = count
     write(ids_path, identifiers)
-    print(f"PSREF: {count:,} configurations of {len(index)} product families, {len(conflicts)} ambiguous MTMs")
+    print(f"PSREF: {count:,} configurations of {len(index)} product families, "
+          f"{count - len(published):,} added, {len(conflicts):,} ambiguous MTMs skipped")
 
 
 def load_document(docs, filename):
