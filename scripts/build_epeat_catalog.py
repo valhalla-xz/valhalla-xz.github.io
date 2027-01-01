@@ -19,6 +19,7 @@ KINDS = {
     "Notebook": ("Computer", "ノートPC"), "Desktop": ("Computer", "デスクトップPC"),
     "Integrated Desktop Computer": ("Computer", "一体型PC"), "Workstation": ("Computer", "ワークステーション"),
     "Thin Client": ("Computer", "シンクライアント"), "Monitors": ("Monitor", "PCモニター"),
+    "Tablet/Slate": ("Tablet", "タブレットPC"),
 }
 PLACEHOLDER = re.compile(r"\*|\[[^]]*\]|\b(?:series|models?)\s*:|\s+or\s+|;", re.I)
 PRODUCT_LINK = re.compile(r"https://www\.epeat\.net/(?:v2/)?product-details/[a-f0-9]{32}")
@@ -162,8 +163,12 @@ def main():
         for model, *_ in read(configs / (entry["key"] + ".json")):
             known.add((maker, normalized_code(model).casefold()))
 
+    installed = folder / FILE
+    previous = {model_id(part["manufacturer"], part["model"]) for part in read(installed)} if installed.exists() else set()
     products = []
-    for key, item in sorted(candidates.items(), key=lambda pair: (not pair[1]["reference"][0], pair[0])):
+    # When a new registration shares a GTIN with an already published model, preserve the established card.
+    for key, item in sorted(candidates.items(), key=lambda pair:
+                            (pair[0] not in previous, not pair[1]["reference"][0], pair[0])):
         if not key[1] or item["keys"] & known or item["barcodes"] & known_gtins:
             continue
         part = item["part"]

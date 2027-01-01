@@ -16,7 +16,7 @@ from lxml import html
 from openpyxl import load_workbook
 
 from build_catalog_extension import ROOT, clean, identity
-from fetch_psref_catalog import COLUMNS, KEY, combine_drives, pc_families, storage_columns
+from fetch_psref_catalog import COLUMNS, KEY, PC_CLASSES, PORTABLE_CLASSES, combine_drives, pc_families, storage_columns
 
 MTM = re.compile(r"(?=[A-Z0-9]{10}$)(?=.*[A-Z])(?=.*\d)[A-Z0-9]+")
 SHARING = re.compile(r"shar(?:e|es|ing)|disabl|unavailable|cannot|will not|switch", re.I)
@@ -99,6 +99,21 @@ def pack_models(rows):
     return dict(records=records, specs=list(specs), markets=list(markets))
 
 
+TABLET_MODEL = re.compile(r"\b(?:TB|YT)-?[A-Z0-9]{5,8}\b", re.I)
+
+
+def portable_kind(key, family):
+    if key.startswith("Legion_Go_"):
+        return "handheld"
+    if key == "Lenovo_Smart_Paper":
+        return ""
+    if family.get("classification") == "Tablets" or key.startswith((
+        "ThinkPad_X12_Detachable", "ThinkPad_X1_Tablet", "IdeaPad_Duet", "Lenovo_Chromebook_Duet",
+    )):
+        return "tablet"
+    return family.get("device_kind", "")
+
+
 def configurations(snapshots):
     output = ROOT / "configurations"
     output.mkdir(exist_ok=True)
@@ -108,7 +123,8 @@ def configurations(snapshots):
         if p["type"] == "Computer"
     }
     tree = snapshots / "psref-families.json"
-    tree_families = pc_families(read(tree)) if tree.exists() else {}
+    tree_families = pc_families(read(tree), PC_CLASSES | PORTABLE_CLASSES) if tree.exists() else {}
+    tree_families.pop("Lenovo_Smart_Paper", None)
     families.update({key: item["name"] for key, item in tree_families.items()})
     # Keep already published configurations when expanding from an incomplete set of exports.
     families.update({entry["key"]: entry["name"] for entry in previous["families"]})
@@ -141,15 +157,18 @@ def configurations(snapshots):
         if key not in families:
             continue
         family = normalized_families[key]
+        tablet_export = tree_families.get(key, {}).get("classification") == "Tablets"
         for code, processor, ram, drive, product, region, barcode in rows:
             model = clean(code).upper()
             if not MTM.fullmatch(model) or model.endswith("CTO") or model[4:7] == "CTO":
                 continue
             if model in published or model.casefold() in existing_models or gtin(clean(barcode)) in existing_gtins:
                 continue
-            if identity("Lenovo", clean(product)) != family:
+            # Tablet workbooks sometimes identify the device by its regulatory model rather than
+            # the marketed family name. The workbook was exported using that exact family key.
+            if identity("Lenovo", clean(product)) != family and not (tablet_export and TABLET_MODEL.search(clean(product))):
                 continue
-            cpu = clean(processor).split(",", 1)[0].strip()
+            cpu = clean(processor).split(" (", 1)[0].split(",", 1)[0].strip()
             memory, storage = clean(ram), clean(drive)
             if any(DEFAULT.fullmatch(value) for value in (cpu, memory, storage)):
                 continue
@@ -175,6 +194,8 @@ def configurations(snapshots):
         line = tree_families.get(key, baseline.get(key, {})).get("line")
         if line:
             entry["line"] = line
+        if device_kind := portable_kind(key, tree_families.get(key, baseline.get(key, {}))):
+            entry["device_kind"] = device_kind
         if entry["count"] != baseline.get(key, {}).get("count"):
             write(output / f"{key}.json", pack_models(rows))
         index.append(entry)

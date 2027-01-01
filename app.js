@@ -35,6 +35,8 @@ const categoryNames = {
   Mouse: "マウス",
   Headphones: "ヘッドホン・ヘッドセット",
   Computer: "PC本体",
+  Tablet: "タブレットPC",
+  HandheldPC: "ハンドヘルドPC",
   Server: "サーバー",
   Mobile: "スマートフォン・携帯端末",
   Networking: "ルーター・ネットワーク機器",
@@ -167,9 +169,16 @@ async function showSiteCatalogCount() {
     const index = await fetchData("./identifiers/index.json");
     if (!Number.isSafeInteger(index.base_count) || !Number.isSafeInteger(index.count)) return;
     const summary = $("#site-catalog-count");
-    const total = new Intl.NumberFormat("ja").format(index.base_count + index.count + (index.configuration_count ?? 0) + (index.oem_configuration_count ?? 0));
+    const configurations = (index.configuration_count ?? 0) + (index.oem_configuration_count ?? 0);
+    const counts = { cards: index.base_count, configurations, identifiers: index.count };
+    const format = new Intl.NumberFormat("ja");
+    const total = format.format(index.base_count + index.count + configurations);
     summary.textContent = `サイト全体 ${total} 件`;
     summary.hidden = false;
+    for (const node of document.querySelectorAll("[data-catalog-count]")) {
+      node.textContent = `${format.format(counts[node.dataset.catalogCount])} 件`;
+    }
+    $("#catalog-counts").hidden = false;
   } catch (error) {
     console.error(error);
   }
@@ -229,6 +238,7 @@ function getSpecs(part) {
       part.device_type,
       part.processor,
       part.system_memory_gb && `${part.system_memory_gb} GB RAM`,
+      part.storage_options?.join(" / "),
       part.capacity_gb && `${part.capacity_gb} GB`,
       part.reported_capacity_gb && `${part.reported_capacity_gb} GB（実機報告）`,
       part.wifi_standards?.filter(Boolean).map((standard) => `Wi-Fi ${standard}`).join("、"),
@@ -418,6 +428,14 @@ function showDetails(part) {
     module_count: "モジュール枚数",
     module_capacity_gb: "1枚あたりの容量 (GB)",
     capacity_gb: "容量 (GB)",
+    storage_options: "内蔵ストレージ構成",
+    memory_options: "搭載メモリ構成",
+    processor_options: "CPU構成",
+    system_model: "システムモデル",
+    operating_system: "出荷時OS",
+    manufacturer_spec_url: "メーカー仕様",
+    reported_model: "実機報告のモデル名",
+    model_connectivity: "通信構成",
     cas_latency: "CASレイテンシ",
     storage_interface: "ストレージ接続",
     rated_output_w: "定格出力 (W)",
@@ -529,7 +547,9 @@ function showDetails(part) {
 
     dt.textContent = labels[key] || key;
 
-    if (key === "pcie_slots" && Array.isArray(value)) {
+    if (key === "manufacturer_spec_url" && typeof value === "string" && /^https:\/\/support\.apple\.com\//.test(value)) {
+      dd.append(compatibilityLink(value, "技術仕様を開く"));
+    } else if (key === "pcie_slots" && Array.isArray(value)) {
       dd.textContent = value.map((slot) => {
         return [
           `${slot.count ?? 1} × ${slot.physical}`,
