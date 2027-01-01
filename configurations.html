@@ -18,14 +18,15 @@
   <main>
     <section class="intro">
       <h1>PCの販売型番別構成</h1>
-      <p>Lenovo PSREFで公開された販売型番（MTM）ごとの搭載CPU・メモリ・ストレージ。</p>
+      <p>メーカーが公開した販売型番ごとの搭載CPU・メモリ・ストレージ。</p>
       <p id="configuration-total"></p>
+      <p id="configuration-load-warning" role="status" hidden></p>
     </section>
     <section class="section" aria-label="販売型番を検索">
       <form id="configuration-form" class="configuration-filters">
-        <label>製品ファミリー
+        <label>メーカー・製品ファミリー
           <select id="configuration-family">
-            <option value="">すべての製品ファミリー</option>
+            <option value="">すべて</option>
           </select>
         </label>
         <label><span id="configuration-query-label">販売型番の先頭4文字以上</span>
@@ -44,7 +45,7 @@
       <div id="configuration-table" class="table-container" hidden>
         <table aria-label="販売型番別のPC構成">
           <thead>
-            <tr><th scope="col">販売型番・出典</th><th scope="col">製品ファミリー</th><th scope="col">CPU</th>
+            <tr><th scope="col">販売型番・出典</th><th scope="col">メーカー・製品名</th><th scope="col">CPU</th>
               <th scope="col">メモリ</th><th scope="col">ストレージ</th><th scope="col">販売地域</th></tr>
           </thead>
           <tbody id="configuration-results"></tbody>

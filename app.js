@@ -167,7 +167,7 @@ async function showSiteCatalogCount() {
     const index = await fetchData("./identifiers/index.json");
     if (!Number.isSafeInteger(index.base_count) || !Number.isSafeInteger(index.count)) return;
     const summary = $("#site-catalog-count");
-    const total = new Intl.NumberFormat("ja").format(index.base_count + index.count + (index.configuration_count ?? 0));
+    const total = new Intl.NumberFormat("ja").format(index.base_count + index.count + (index.configuration_count ?? 0) + (index.oem_configuration_count ?? 0));
     summary.textContent = `サイト全体 ${total} 件`;
     summary.hidden = false;
   } catch (error) {
@@ -288,7 +288,7 @@ function updateResults(resetPage = true) {
   $("#identifier-search-link").href = keyword ? `identifiers.html?${identifierSearch}` : "identifiers.html";
   const configurationLink = $("#configuration-search-link");
   configurationLink.href = `configurations.html?${identifierSearch}`;
-  configurationLink.hidden = !/^(?=.*[a-z])(?=.*\d)[a-z0-9]{10}$/.test(keyword);
+  configurationLink.hidden = !/^(?=.*[a-z])(?=.*\d)[a-z0-9.#/_-]{5,38}$/.test(keyword);
   const selectedCategory = category.value;
   const selectedSource = sourceFilter.value;
 

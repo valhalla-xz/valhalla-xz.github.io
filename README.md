@@ -39,7 +39,7 @@ python -m http.server 8000
 
 ## 収録範囲
 
-収録件数は1,208,571件。仕様・認証などの製品カード125,130件、製品識別情報900,000件、完成品PCの販売型番別構成183,441件を掲載する。
+収録件数は1,209,216件。仕様・認証などの製品カード125,130件、製品識別情報900,000件、完成品PCの販売型番別構成184,086件を掲載する。
 
 仕様・認証データではCPU、GPU、マザーボード、メモリ、ストレージなどのPCパーツに加え、PC本体、サーバー、周辺機器、ネットワーク機器などを検索できる。出典の絞り込みで公式資料と参考データを選べる。
 
@@ -60,3 +60,5 @@ PCPartPicker由来の [PC Part Dataset](https://github.com/docyx/pc-part-dataset
 PCに絞った追加25,130件の出典、項目の定義、再生成手順は [PC追加カタログの出典](catalog/PC-SOURCES.md) を参照。
 
 マザーボードのCPU・BIOS・メモリQVL・M.2/SATA条件と販売型番別構成の取得方法は、[互換性資料と完成品PCの販売型番](catalog/COMPATIBILITY-SOURCES.md) を参照。
+
+Acer、ASUS、HP、NEC、富士通、パナソニック、Dynabookの販売型番別構成は、[完成品PCのメーカー別構成](catalog/OEM-SOURCES.md) を参照。
