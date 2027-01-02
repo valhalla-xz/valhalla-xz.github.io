@@ -39,6 +39,7 @@ const categoryNames = {
   HandheldPC: "ハンドヘルドPC",
   Server: "サーバー",
   Mobile: "スマートフォン・携帯端末",
+  MobileSoC: "モバイルSoC",
   Networking: "ルーター・ネットワーク機器",
   WiFiDevice: "Wi-Fi認証機器",
   USBDevice: "USB機器",
