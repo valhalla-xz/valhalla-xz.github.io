@@ -82,5 +82,23 @@
     "name": "Linux Hardware Project DMI",
     "kind": "reference",
     "count": 9682
+  },
+  {
+    "file": "android-phones.json",
+    "name": "Google Play / Matomo Device Detector",
+    "kind": "reference",
+    "count": 11236
+  },
+  {
+    "file": "iphones.json",
+    "name": "Apple Support",
+    "kind": "official",
+    "count": 155
+  },
+  {
+    "file": "mobile-socs.json",
+    "name": "Wikipedia – Qualcomm / MediaTek",
+    "kind": "reference",
+    "count": 311
   }
 ]
