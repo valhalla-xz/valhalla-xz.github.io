@@ -63,6 +63,7 @@ const categoryNames = {
   UPS: "UPS",
   Webcam: "ウェブカメラ",
   NetworkCard: "ネットワークカード",
+  PCIDevice: "PCI機器・コントローラー",
   CaptureCard: "キャプチャーカード"
 };
 
@@ -202,6 +203,7 @@ function getSpecs(part) {
   }
   if (part.type === "CPU") {
     return [
+      !part.cores && part.base_clock_ghz && `${part.base_clock_ghz} GHz`,
       part.cores && `${part.cores}コア`,
       part.threads && `${part.threads}スレッド`,
       Number.isFinite(part.power_w) && `${part.power_w} W (${part.power_type || "定義不明"})`
@@ -225,7 +227,7 @@ function getSpecs(part) {
   if (part.type === "Monitor") {
     return [
       part.screen_size_in && `${part.screen_size_in}型`,
-      part.resolution,
+      part.resolution || part.reported_resolution,
       part.panel_type,
       (part.certified_refresh_hz || part.refresh_rate_hz) &&
         `${part.certified_refresh_hz || part.refresh_rate_hz} Hz`,
@@ -417,6 +419,8 @@ function showDetails(part) {
     memory_speed_spec: "メモリ速度の仕様",
     screen_size_in: "画面サイズ (インチ)",
     resolution: "ネイティブ解像度",
+    edid_code: "EDID 製品コード",
+    reported_resolution: "EDID 報告解像度",
     panel_type: "パネル方式",
     certified_refresh_hz: "認証上の最大リフレッシュレート (Hz)",
     display_interfaces: "映像入力・接続",

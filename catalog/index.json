@@ -100,5 +100,35 @@
     "name": "Wikipedia – Qualcomm / MediaTek",
     "kind": "reference",
     "count": 311
+  },
+  {
+    "file": "pci-devices.json",
+    "name": "PCI ID Repository",
+    "kind": "reference",
+    "count": 2073
+  },
+  {
+    "file": "legacy-processors.json",
+    "name": "Wikipedia – Intel / AMD",
+    "kind": "reference",
+    "count": 905
+  },
+  {
+    "file": "edid-monitors.json",
+    "name": "Linux Hardware Project EDID",
+    "kind": "reference",
+    "count": 6202
+  },
+  {
+    "file": "dmi-extra.json",
+    "name": "Linux Hardware Project DMI",
+    "kind": "reference",
+    "count": 7912
+  },
+  {
+    "file": "additional-socs.json",
+    "name": "Wikipedia – Apple / HiSilicon / Samsung",
+    "kind": "reference",
+    "count": 128
   }
 ]

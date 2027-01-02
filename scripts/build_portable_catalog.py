@@ -208,14 +208,14 @@ def dmi_brand(value):
     return DMI_ALIASES.get(value.casefold(), manufacturer(value))
 
 
-def dmi_products(path):
+def dmi_products(path, vendors=DMI_VENDORS):
     for raw in path.read_bytes().decode("utf-8", errors="replace").split("\0"):
         components = raw.split("/")
         if len(components) != 4:
             continue
         form, maker, _, reported = components
         brand = dmi_brand(maker)
-        if form not in DMI_TYPES or brand not in DMI_VENDORS:
+        if form not in DMI_TYPES or brand not in vendors:
             continue
         model = clean(reported)
         if "_" in model:
